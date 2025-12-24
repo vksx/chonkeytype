@@ -1,62 +1,76 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>chonkeytype</title>
+        <link rel="stylesheet" href="style.css" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap"
+            rel="stylesheet"
+        />
+    </head>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>chonkeytype</title>
-    <link rel="stylesheet" href="style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-</head>
-
-<body>
-    <header class="page-header">
-        <h1 class="title">chonkeytype</h1>
-        <div class="settings">
-            <div class="setting-group" id="time-settings">
-                <button class="option-btn active" data-time="15">15s</button>
-                <button class="option-btn" data-time="30">30s</button>
-                <button class="option-btn" data-time="60">60s</button>
+    <body>
+        <header class="page-header">
+            <h1 class="title">chonkeytype</h1>
+            <div class="settings">
+                <div class="setting-group" id="time-settings">
+                    <button class="option-btn active" data-time="15">
+                        15s
+                    </button>
+                    <button class="option-btn" data-time="30">30s</button>
+                    <button class="option-btn" data-time="60">60s</button>
+                </div>
+                <div class="setting-group" id="text-mode-settings">
+                    <button class="option-btn active" data-mode="lowercase">
+                        abc
+                    </button>
+                    <button class="option-btn" data-mode="normal">Abc.</button>
+                </div>
             </div>
-            <div class="setting-group" id="text-mode-settings">
-                <button class="option-btn active" data-mode="lowercase">abc</button>
-                <button class="option-btn" data-mode="normal">Abc.</button>
+            <div class="dark-mode-toggle-container">
+                <div class="toggle-switch" id="dark-mode-toggle">
+                    <div class="toggle-slider"></div>
+                </div>
+            </div>
+        </header>
+
+        <div class="container">
+            <div id="timer-display" class="timer-display">15</div>
+
+            <div id="quote-display-wrapper" class="quote-display-wrapper">
+                <div
+                    id="quote-display"
+                    class="quote-display"
+                    aria-hidden="true"
+                ></div>
+                <div id="caret" class="caret"></div>
+            </div>
+            <textarea id="quote-input" class="quote-input" autofocus></textarea>
+        </div>
+
+        <div id="results-screen" class="results-screen">
+            <div class="results-stats">
+                <div class="result-box">
+                    <div class="result-label">WPM</div>
+                    <div class="result-value" id="final-wpm">0</div>
+                </div>
+                <div class="result-box">
+                    <div class="result-label">Accuracy</div>
+                    <div class="result-value" id="final-accuracy">100%</div>
+                </div>
+                <div class="result-box">
+                    <div class="result-label">Raw WPM</div>
+                    <div class="result-value" id="final-raw-wpm">0</div>
+                </div>
             </div>
         </div>
-    </header>
-
-    <div class="container">
-        <div id="timer-display" class="timer-display">15</div>
-
-        <div id="quote-display-wrapper" class="quote-display-wrapper">
-            <div id="quote-display" class="quote-display" aria-hidden="true"></div>
-            <div id="caret" class="caret"></div>
+        <div class="footer">
+            <p>Press <kbd>Enter</kbd> to restart</p>
         </div>
-        <textarea id="quote-input" class="quote-input" autofocus></textarea>
-    </div>
-
-    <div id="results-screen" class="results-screen">
-        <div class="results-stats">
-            <div class="result-box">
-                <div class="result-label">WPM</div>
-                <div class="result-value" id="final-wpm">0</div>
-            </div>
-            <div class="result-box">
-                <div class="result-label">Accuracy</div>
-                <div class="result-value" id="final-accuracy">100%</div>
-            </div>
-            <div class="result-box">
-                <div class="result-label">Raw WPM</div>
-                <div class="result-value" id="final-raw-wpm">0</div>
-            </div>
-        </div>
-    </div>
-    <div class="footer">
-        <p>Press <kbd>Enter</kbd> to restart</p>
-    </div>
-    <script src="script.js"></script>
-</body>
-
+        <script src="script.js"></script>
+    </body>
 </html>
