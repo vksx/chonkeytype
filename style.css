@@ -1,57 +1,117 @@
+/* ========================================
+   CSS VARIABLES & THEME
+   ======================================== */
+
 :root {
-    --bg-color: #f4f4f9;
-    --font-color: #333;
-    --primary-color: #6a1b9a;
-    --secondary-color: #e0e0e0;
-    --correct-color: #4caf50;
-    --incorrect-color: #f44336;
-    --caret-color: #6a1b9a;
-    --container-bg: white;
-    --option-bg: #f1f1f1;
-    --option-active-bg: var(--primary-color);
+    /* Light Theme - Clean & Sophisticated */
+    --bg-color: #fafafa;
+    --font-color: #1a1a1a;
+    --primary-color: #2d2d2d;
+    --secondary-color: #e5e5e5;
+    --correct-color: #22c55e;
+    --incorrect-color: #ef4444;
+    --caret-color: #2d2d2d;
+    --container-bg: #ffffff;
+    --option-bg: #f5f5f5;
+    --option-active-bg: #1a1a1a;
+    --option-active-text: #ffffff;
+    
+    /* Subtle accent for interactive elements */
+    --accent-color: #666666;
+    
+    /* Transitions */
+    --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    
+    /* Spacing */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    --space-2xl: 3rem;
+    
+    /* Border Radius */
+    --radius-sm: 3px;
+    --radius-md: 6px;
+    --radius-lg: 9px;
+    
+    /* Typography */
+    --font-mono: 'Roboto Mono', monospace;
+    --font-size-base: 1rem;
 }
 
 [data-theme="dark"] {
-    --bg-color: #121212;
-    --font-color: #f0f0f0;
-    --primary-color: #bb86fc;
-    --secondary-color: #333;
-    --correct-color: #00e676;
-    --incorrect-color: #ff1744;
-    --caret-color: #bb86fc;
-    --container-bg: #1e1e1e;
-    --option-bg: #333;
-    --option-active-bg: var(--primary-color);
+    /* Dark Theme - Premium & Minimal */
+    --bg-color: #0a0a0a;
+    --font-color: #e5e5e5;
+    --primary-color: #f5f5f5;
+    --secondary-color: #2a2a2a;
+    --correct-color: #4ade80;
+    --incorrect-color: #f87171;
+    --caret-color: #f5f5f5;
+    --container-bg: #141414;
+    --option-bg: #1a1a1a;
+    --option-active-bg: #f5f5f5;
+    --option-active-text: #0a0a0a;
+    
+    --accent-color: #a3a3a3;
+}
+
+/* ========================================
+   BASE STYLES
+   ======================================== */
+
+* {
+    box-sizing: border-box;
 }
 
 body {
     background-color: var(--bg-color);
     color: var(--font-color);
-    font-family: "Roboto Mono", monospace;
+    font-family: var(--font-mono);
     min-height: 100vh;
     margin: 0;
-    padding: 2rem;
-    box-sizing: border-box;
+    padding: var(--space-2xl);
     display: flex;
     flex-direction: column;
+    transition: background-color var(--transition), color var(--transition);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
 }
+
+/* Focus visible for accessibility */
+*:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: 2px;
+}
+
+/* ========================================
+   HEADER & TITLE
+   ======================================== */
 
 .page-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    gap: 1rem;
+    gap: var(--space-lg);
     flex-wrap: wrap;
+    margin-bottom: var(--space-2xl);
 }
 
 .title {
     color: var(--primary-color);
     margin: 0;
-    font-size: 1.5rem;
-    transition: opacity 0.3s;
+    font-size: 1.75rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
     white-space: nowrap;
+    user-select: none;
 }
+
+/* ========================================
+   MAIN CONTAINER & TIMER
+   ======================================== */
 
 .container {
     display: flex;
@@ -59,42 +119,65 @@ body {
     justify-content: center;
     align-items: center;
     flex-grow: 1;
-    padding-top: 2rem;
-    padding-bottom: 5rem;
+    padding-top: var(--space-xl);
+    padding-bottom: var(--space-xl);
     width: 100%;
+    max-width: 900px;
+    margin: 0 auto;
 }
+
+/* ========================================
+   SETTINGS & BUTTONS
+   ======================================== */
 
 .settings {
     display: flex;
     justify-content: center;
-    gap: 1rem;
-    transition:
-        opacity 0.3s,
-        max-height 0.3s;
+    gap: var(--space-md);
     flex: 1;
 }
 
 .setting-group {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-xs);
     background-color: var(--option-bg);
-    padding: 0.3rem;
-    border-radius: 6px;
+    padding: var(--space-xs);
+    border-radius: var(--radius-md);
 }
+
+
 
 .option-btn {
     background: none;
     border: none;
-    padding: 0.5rem 1rem;
-    font-family: "Roboto Mono", monospace;
-    font-size: 0.9rem;
-    border-radius: 4px;
+    padding: var(--space-sm) var(--space-md);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 500;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     color: var(--font-color);
-    transition:
-        background-color 0.2s,
-        color 0.2s;
+    transition: background-color var(--transition), color var(--transition);
 }
+
+.option-btn:hover {
+    background-color: var(--accent-color);
+    color: var(--bg-color);
+}
+
+
+
+/* Active state with subtle animation */
+.option-btn.active {
+    background-color: var(--option-active-bg);
+    color: var(--option-active-text);
+}
+
+
+
+/* ========================================
+   DARK MODE TOGGLE
+   ======================================== */
 
 .dark-mode-toggle-container {
     display: flex;
@@ -102,33 +185,28 @@ body {
 }
 
 .toggle-switch {
-    width: 50px;
-    height: 26px;
+    width: 48px;
+    height: 24px;
     background-color: var(--secondary-color);
-    border-radius: 13px;
+    border-radius: 12px;
     position: relative;
     cursor: pointer;
-    transition: background-color 0.3s ease, transform 0.1s ease;
+    transition: background-color var(--transition);
 }
 
 .toggle-switch:hover {
-    opacity: 0.8;
-}
-
-.toggle-switch:active {
-    transform: scale(0.95);
+    opacity: 0.85;
 }
 
 .toggle-slider {
-    width: 22px;
-    height: 22px;
-    background-color: white;
+    width: 20px;
+    height: 20px;
+    background-color: var(--bg-color);
     border-radius: 50%;
     position: absolute;
     top: 2px;
     left: 2px;
-    transition: transform 0.3s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: transform var(--transition);
 }
 
 [data-theme="dark"] .toggle-switch {
@@ -139,38 +217,43 @@ body {
     transform: translateX(24px);
 }
 
-.option-btn.active {
-    background-color: var(--option-active-bg);
-    color: white;
-}
-
 .timer-display {
     height: 4rem;
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: 2.5rem;
-    font-weight: 700;
+    font-weight: 500;
     color: var(--primary-color);
     opacity: 0;
-    transition:
-        opacity 0.3s ease,
-        visibility 0.3s ease;
+    transition: opacity var(--transition);
 }
 
+
+
+
+/* ========================================
+   QUOTE DISPLAY & TYPING AREA
+   ======================================== */
+
 .quote-display-wrapper {
-    height: 9.18rem;
-    overflow: hidden;
     position: relative;
-    margin-bottom: 1rem;
+    margin-bottom: var(--space-lg);
     width: 100%;
     max-width: 1100px;
+    background: var(--container-bg);
+    border-radius: var(--radius-lg);
+    padding: var(--space-lg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    transition: background-color var(--transition);
 }
 
 .quote-display {
-    font-size: 1.7rem;
-    letter-spacing: 1px;
+    font-size: 1.75rem;
+    letter-spacing: 0.02em;
     line-height: 1.8;
+    height: calc(1.75rem * 1.8 * 3);
+    overflow: hidden;
     text-align: left;
     user-select: none;
     cursor: text;
@@ -179,31 +262,34 @@ body {
     overflow-wrap: break-word;
 }
 
+/* Character styling for feedback */
 .quote-display span {
     position: relative;
 }
 
 .quote-display .correct {
     color: var(--correct-color);
+    font-weight: 500;
 }
 
 .quote-display .incorrect {
     color: var(--incorrect-color);
     text-decoration: underline;
     text-decoration-color: var(--incorrect-color);
+    text-decoration-thickness: 1.5px;
 }
 
-@keyframes blink {
-    50% {
-        background-color: transparent;
-    }
+.quote-display .current {
+    color: var(--primary-color);
 }
 
-.quote-input {
-    opacity: 0;
-    position: absolute;
-    z-index: -1;
-}
+
+
+
+
+/* ========================================
+   CARET & INPUT
+   ======================================== */
 
 .caret {
     position: absolute;
@@ -213,8 +299,7 @@ body {
     width: 2px;
     background-color: var(--caret-color);
     border-radius: 1px;
-    transition: transform 0.1s linear;
-    will-change: transform;
+    transition: transform 0.1s linear, opacity var(--transition);
     opacity: 0;
 }
 
@@ -222,42 +307,52 @@ body {
     animation: blink 1s step-end infinite;
 }
 
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+}
+
+.quote-input {
+    opacity: 0;
+    position: absolute;
+    z-index: -1;
+    width: 0;
+    height: 0;
+}
+
+/* ========================================
+   FOOTER
+   ======================================== */
+
 .footer {
     width: 100%;
     text-align: center;
-    color: #aaa;
-    font-size: 0.9rem;
-    padding-top: 2rem;
-    transition: opacity 0.3s;
+    color: var(--accent-color);
+    opacity: 0.6;
+    font-size: 0.875rem;
+    padding-top: var(--space-xl);
+    transition: opacity var(--transition);
 }
 
 .footer kbd {
-    background-color: #eee;
-    border-radius: 3px;
-    border: 1px solid #b4b4b4;
-    box-shadow:
-        0 1px 1px rgba(0, 0, 0, 0.2),
-        0 2px 0 0 rgba(255, 255, 255, 0.7) inset;
-    color: #333;
+    background-color: var(--option-bg);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--secondary-color);
+    color: var(--font-color);
     display: inline-block;
     font-size: 0.85em;
-    font-weight: 700;
+    font-weight: 500;
     line-height: 1;
-    padding: 2px 4px;
+    padding: 2px 6px;
     white-space: nowrap;
+}
+
+.footer kbd:hover {
+    transform: translateY(-1px);
 }
 
 body.test-active .title {
     opacity: 0.4;
-    pointer-events: none;
-}
-
-body.test-active .header {
-    opacity: 0;
-    max-height: 0;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
     pointer-events: none;
 }
 
@@ -266,10 +361,9 @@ body.test-active .settings {
     pointer-events: none;
 }
 
-body.test-active .footer {
-    opacity: 0;
-    pointer-events: none;
-}
+/* ========================================
+   RESULTS SCREEN
+   ======================================== */
 
 .results-screen {
     display: none;
@@ -277,30 +371,61 @@ body.test-active .footer {
     align-items: center;
     justify-content: center;
     flex-grow: 1;
-    padding-bottom: 5rem;
+    padding-bottom: var(--space-xl);
 }
 
 .results-stats {
     display: flex;
-    gap: 2rem;
+    gap: var(--space-xl);
     text-align: center;
+    flex-wrap: wrap;
+    justify-content: center;
 }
 
 .result-box {
-    padding: 0 1rem;
+    padding: var(--space-lg);
+    background: var(--container-bg);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    min-width: 140px;
+    transition: background-color var(--transition);
 }
 
+
+
 .result-label {
-    font-size: 1.2rem;
-    color: #757575;
-    margin-bottom: 0.5rem;
+    font-size: 1rem;
+    color: var(--font-color);
+    opacity: 0.6;
+    margin-bottom: var(--space-sm);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-weight: 500;
 }
 
 .result-value {
-    font-size: 3.5rem;
-    font-weight: 700;
+    font-size: 3.25rem;
+    font-weight: 500;
     color: var(--primary-color);
+    line-height: 1;
 }
+
+.result-box:nth-child(2) .result-value {
+    color: var(--correct-color);
+}
+
+.result-box:nth-child(3) .result-value {
+    opacity: 0.7;
+    font-size: 2.75rem;
+}
+
+
+
+
+
+/* ========================================
+   STATE-BASED STYLES
+   ======================================== */
 
 body.results-visible .container {
     display: none;
@@ -310,11 +435,11 @@ body.results-visible .results-screen {
     display: flex;
 }
 
-body.results-visible .header {
-    opacity: 1;
-    max-height: 100px;
-}
-
 body.test-active .timer-display {
     opacity: 1;
+}
+
+body.test-active .footer {
+    opacity: 0;
+    pointer-events: none;
 }

@@ -441,6 +441,14 @@ function handleWordErase() {
 }
 
 function handleInput() {
+  if (quoteInputElement.value.includes("\n") || quoteInputElement.value.includes("\r")) {
+    quoteInputElement.value = quoteInputElement.value.replace(/[\r\n]/g, "");
+  }
+
+  if (!testActive && quoteInputElement.value.length === 0) {
+    return;
+  }
+
   if (!testActive) {
     startTimer();
   }
