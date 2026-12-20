@@ -935,10 +935,63 @@ function renderNewText() {
   }
 }
 
+function computeStats(typedValue, targetQuote, elapsedSeconds) {
+  const safeTyped = typedValue || "";
+  const safeTarget = targetQuote || "";
+  const totalChars = safeTyped.length;
+
+  let correctChars = 0;
+  for (let i = 0; i < totalChars; i++) {
+    if (safeTyped[i] === safeTarget[i]) {
+      correctChars++;
+    }
+  }
+  const incorrectChars = totalChars - correctChars;
+
+  // Word-based net WPM:
+  // - Completed words count (word.length + 1 for the space) when exact match.
+  // - The final in-progress word counts its chars if it cleanly matches the target prefix.
+  const quoteWords = safeTarget.split(" ");
+  const typedWords = safeTyped.split(" ");
+  let correctWordChars = 0;
+
+  for (let i = 0; i < typedWords.length; i++) {
+    const typedWord = typedWords[i];
+    const targetWord = quoteWords[i];
+    if (targetWord == null) break;
+
+    const isLastWord = i === typedWords.length - 1;
+    if (isLastWord) {
+      if (typedWord === targetWord) {
+        correctWordChars += targetWord.length;
+      } else if (typedWord.length > 0 && targetWord.startsWith(typedWord)) {
+        correctWordChars += typedWord.length;
+      }
+    } else if (typedWord === targetWord) {
+      correctWordChars += targetWord.length + 1;
+    }
+  }
+
+  const minutes = elapsedSeconds > 0 ? elapsedSeconds / 60 : 0;
+  const wpm = minutes > 0 ? Math.round(correctWordChars / 5 / minutes) : 0;
+  const rawWpm = minutes > 0 ? Math.round(totalChars / 5 / minutes) : 0;
+  const accuracy =
+    totalChars > 0 ? Math.round((correctChars / totalChars) * 100) : 100;
+
+  return {
+    wpm,
+    rawWpm,
+    accuracy,
+    tier: getChonkTier(wpm),
+    correctChars,
+    incorrectChars,
+    totalChars,
+  };
+}
+
 function computeCurrentWpm(elapsedSeconds) {
-  if (elapsedSeconds <= 0) return 0;
-  const correctChars = Math.max(0, totalTyped - errors);
-  return Math.round(correctChars / 5 / (elapsedSeconds / 60));
+  return computeStats(quoteInputElement.value, currentQuote, elapsedSeconds)
+    .wpm;
 }
 
 function startTimer() {
@@ -1017,14 +1070,22 @@ function handleWordErase() {
 }
 
 function handleInput() {
-  if (
-    quoteInputElement.value.includes("\n") ||
-    quoteInputElement.value.includes("\r")
-  ) {
-    quoteInputElement.value = quoteInputElement.value.replace(/[\r\n]/g, "");
+  let rawValue = quoteInputElement.value;
+  if (rawValue.includes("\n") || rawValue.includes("\r")) {
+    rawValue = rawValue.replace(/[\r\n]/g, "");
+  }
+  // Ignore leading space or accidental consecutive spaces to prevent word-index desync
+  if (rawValue.startsWith(" ")) {
+    rawValue = rawValue.trimStart();
+  }
+  if (rawValue.includes("  ")) {
+    rawValue = rawValue.replace(/ {2,}/g, " ");
+  }
+  if (rawValue !== quoteInputElement.value) {
+    quoteInputElement.value = rawValue;
   }
 
-  if (!testActive && quoteInputElement.value.length === 0) {
+  if (!testActive && rawValue.length === 0) {
     previousInputLength = 0;
     return;
   }
@@ -1034,10 +1095,17 @@ function handleInput() {
   }
 
   const quoteArray = quoteDisplayElement.querySelectorAll("span");
-  const inputArray = quoteInputElement.value.split("");
+  const inputArray = rawValue.split("");
   const newLength = inputArray.length;
+
+  // Track full-text totals against currentQuote (not just visible spans after shiftLines)
   totalTyped = newLength;
   errors = 0;
+  for (let i = 0; i < newLength; i++) {
+    if (inputArray[i] !== currentQuote[i]) {
+      errors++;
+    }
+  }
 
   quoteArray.forEach((characterSpan, index) => {
     const absoluteIndex = index + charIndexOffset;
@@ -1050,7 +1118,6 @@ function handleInput() {
       characterSpan.classList.add("correct");
     } else {
       characterSpan.classList.add("incorrect");
-      errors++;
     }
   });
 
@@ -1093,37 +1160,7 @@ function getChonkTier(wpm) {
 }
 
 function calculateFinalStats() {
-  const typedValue = quoteInputElement.value;
-  const quoteWords = currentQuote.split(" ");
-  const typedWords = typedValue.split(" ");
-
-  let correctCharsCount = 0;
-
-  for (let i = 0; i < typedWords.length; i++) {
-    if (typedWords[i] === quoteWords[i]) {
-      correctCharsCount += quoteWords[i].length + 1;
-    }
-  }
-
-  if (correctCharsCount > 0) {
-    correctCharsCount--;
-  }
-
-  const wpm = Math.round(correctCharsCount / 5 / (testDuration / 60));
-  const rawWpm = Math.round(typedValue.length / 5 / (testDuration / 60));
-  const correctTyped = Math.max(0, totalTyped - errors);
-  const accuracy =
-    totalTyped > 0 ? Math.round((correctTyped / totalTyped) * 100) : 100;
-  const tier = getChonkTier(wpm);
-
-  return {
-    wpm,
-    rawWpm,
-    accuracy,
-    tier,
-    correctChars: correctTyped,
-    incorrectChars: errors,
-  };
+  return computeStats(quoteInputElement.value, currentQuote, testDuration);
 }
 
 function displayFinalStats(stats) {
