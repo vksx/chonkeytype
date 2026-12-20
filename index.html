@@ -4,6 +4,15 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>chonkeytype</title>
+        <meta
+            name="description"
+            content="A cozy, fast typing test with a chonky feel."
+        />
+        <link
+            rel="icon"
+            type="image/svg+xml"
+            href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='8' fill='%23d97706'/%3E%3Crect x='5' y='4' width='22' height='20' rx='5' fill='%23f59e0b'/%3E%3Ctext x='16' y='19' text-anchor='middle' font-family='monospace' font-size='14' font-weight='700' fill='%231d1917'%3Ec%3C/text%3E%3C/svg%3E"
+        />
         <link rel="stylesheet" href="style.css" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,15 +24,101 @@
 
     <body>
         <header class="page-header">
-            <h1 class="title">chonkeytype</h1>
-            <div class="settings">
+            <div class="brand">
+                <svg
+                    class="brand-logo"
+                    viewBox="0 0 32 32"
+                    aria-hidden="true"
+                >
+                    <rect
+                        x="2"
+                        y="3"
+                        width="28"
+                        height="27"
+                        rx="8"
+                        class="logo-base"
+                    />
+                    <rect
+                        x="5"
+                        y="5"
+                        width="22"
+                        height="19"
+                        rx="5"
+                        class="logo-cap"
+                    />
+                    <text
+                        x="16"
+                        y="19"
+                        text-anchor="middle"
+                        class="logo-letter"
+                    >
+                        c
+                    </text>
+                </svg>
+                <h1 class="title">chonkeytype</h1>
+            </div>
+
+            <div class="header-controls">
+                <button
+                    class="icon-btn"
+                    id="sound-toggle"
+                    type="button"
+                    aria-label="Toggle mechanical key sound"
+                    aria-pressed="false"
+                    title="Toggle key sound"
+                >
+                    <svg
+                        class="icon-sound-off"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <line x1="23" y1="9" x2="17" y2="15" />
+                        <line x1="17" y1="9" x2="23" y2="15" />
+                    </svg>
+                    <svg
+                        class="icon-sound-on"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                    </svg>
+                </button>
+
+                <button
+                    class="toggle-switch"
+                    id="dark-mode-toggle"
+                    type="button"
+                    role="switch"
+                    aria-checked="false"
+                    aria-label="Toggle dark mode"
+                    title="Toggle theme"
+                >
+                    <span class="toggle-slider"></span>
+                </button>
+            </div>
+        </header>
+
+        <nav class="settings" aria-label="Test settings">
+            <div class="settings-bar">
                 <div class="setting-group" id="time-settings">
                     <button class="option-btn active" data-time="15">
-                        15s
+                        15
                     </button>
-                    <button class="option-btn" data-time="30">30s</button>
-                    <button class="option-btn" data-time="60">60s</button>
+                    <button class="option-btn" data-time="30">30</button>
+                    <button class="option-btn" data-time="60">60</button>
                 </div>
+                <span class="setting-divider" aria-hidden="true"></span>
                 <div class="setting-group" id="text-mode-settings">
                     <button class="option-btn active" data-mode="lowercase">
                         abc
@@ -31,15 +126,13 @@
                     <button class="option-btn" data-mode="normal">Abc.</button>
                 </div>
             </div>
-            <div class="dark-mode-toggle-container">
-                <div class="toggle-switch" id="dark-mode-toggle">
-                    <div class="toggle-slider"></div>
-                </div>
-            </div>
-        </header>
+        </nav>
 
-        <div class="container">
-            <div id="timer-display" class="timer-display">15</div>
+        <main class="container">
+            <div class="live-stats" aria-live="polite">
+                <div id="timer-display" class="live-stat live-timer">15</div>
+                <div id="live-wpm" class="live-stat live-wpm">0 wpm</div>
+            </div>
 
             <div id="quote-display-wrapper" class="quote-display-wrapper">
                 <div
@@ -47,30 +140,131 @@
                     class="quote-display"
                     aria-hidden="true"
                 ></div>
-                <div id="caret" class="caret"></div>
+                <div id="caret" class="caret blinking"></div>
             </div>
-            <textarea id="quote-input" class="quote-input" autofocus></textarea>
-        </div>
 
-        <div id="results-screen" class="results-screen">
-            <div class="results-stats">
-                <div class="result-box">
-                    <div class="result-label">WPM</div>
-                    <div class="result-value" id="final-wpm">0</div>
+            <textarea
+                id="quote-input"
+                class="quote-input"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                spellcheck="false"
+                autofocus
+            ></textarea>
+
+            <div class="stage-actions">
+                <button
+                    class="icon-btn restart-icon-btn"
+                    id="restart-btn"
+                    type="button"
+                    aria-label="Restart test"
+                    title="Restart test (Enter)"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                        <path d="M3 3v5h5" />
+                    </svg>
+                </button>
+            </div>
+        </main>
+
+        <section id="results-screen" class="results-screen" aria-label="Results">
+            <div class="results-hero">
+                <div class="results-primary">
+                    <div class="primary-stat">
+                        <div class="stat-label">wpm</div>
+                        <div class="stat-value" id="final-wpm">0</div>
+                    </div>
+                    <div class="primary-stat">
+                        <div class="stat-label">acc</div>
+                        <div class="stat-value" id="final-accuracy">100%</div>
+                    </div>
                 </div>
-                <div class="result-box">
-                    <div class="result-label">Accuracy</div>
-                    <div class="result-value" id="final-accuracy">100%</div>
-                </div>
-                <div class="result-box">
-                    <div class="result-label">Raw WPM</div>
-                    <div class="result-value" id="final-raw-wpm">0</div>
+                <div class="results-chart-wrap">
+                    <canvas id="wpm-chart"></canvas>
                 </div>
             </div>
-        </div>
-        <div class="footer">
+
+            <div class="results-meta">
+                <div class="meta-item">
+                    <div class="meta-label">chonk tier</div>
+                    <div class="tier-badge" id="final-tier">smol</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">raw</div>
+                    <div class="meta-value" id="final-raw-wpm">0</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">characters</div>
+                    <div class="meta-value" id="final-chars">0/0</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">time</div>
+                    <div class="meta-value" id="final-time">15s</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">mode</div>
+                    <div class="meta-value" id="final-mode">abc</div>
+                </div>
+            </div>
+
+            <div class="results-actions">
+                <button
+                    class="action-btn primary"
+                    id="results-restart-btn"
+                    type="button"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                        <path d="M3 3v5h5" />
+                    </svg>
+                    <span>Restart</span>
+                </button>
+                <button class="action-btn" id="copy-result-btn" type="button">
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    >
+                        <rect
+                            x="9"
+                            y="9"
+                            width="13"
+                            height="13"
+                            rx="2"
+                            ry="2"
+                        />
+                        <path
+                            d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+                        />
+                    </svg>
+                    <span id="copy-result-label">Copy result</span>
+                </button>
+            </div>
+        </section>
+
+        <footer class="footer">
             <p>Press <kbd>Enter</kbd> to restart</p>
-        </div>
+        </footer>
+
         <script src="script.js"></script>
     </body>
 </html>
