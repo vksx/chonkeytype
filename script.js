@@ -269,6 +269,14 @@ let errors = 0;
 let totalTyped = 0;
 let currentQuote = "";
 let charIndexOffset = 0;
+const WORD_LIST_KEY = "customWordList";
+function loadWordList() {
+  const saved = localStorage.getItem(WORD_LIST_KEY);
+  return saved ? JSON.parse(saved) : null;
+}
+function saveWordList(words) {
+  localStorage.setItem(WORD_LIST_KEY, JSON.stringify(words));
+}
 
 quoteInputElement.addEventListener("input", handleInput);
 
@@ -298,9 +306,17 @@ quoteDisplayElement.addEventListener("click", () => quoteInputElement.focus());
 
 timeSettings.addEventListener("click", (e) => {
   if (e.target.classList.contains("option-btn")) {
-    testDuration = parseInt(e.target.dataset.time);
+    if (e.target.dataset.time === "custom") {
+      const input = document.getElementById("custom-duration");
+      testDuration = parseInt(input.value) || 15;
+    } else {
+      testDuration = parseInt(e.target.dataset.time);
+    }
     timeSettings.querySelector(".active").classList.remove("active");
     e.target.classList.add("active");
+    startNewTest();
+  }
+});
     startNewTest();
   }
 });
@@ -594,3 +610,132 @@ function initializeTheme() {
 
 initializeTheme();
 startNewTest();
+
+/* ----------  Test‑history & simple graph  ---------- */
+const HISTORY_KEY = 'chonkeytypeHistory';
+
+function $(sel, par = document) {
+  return par.querySelector(sel);
+}
+
+function renderHistory() {
+  const raw = localStorage.getItem(HISTORY_KEY);
+  const history = raw ? JSON.parse(raw) : [];
+
+  const canvas = $('#history-canvas');
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  const width = canvas.width;
+  const height = canvas.height;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, width, height);
+
+  if (history.length < 2) return;
+
+  const maxWPM = Math.max(...history.map(r => r.wpm));
+  const stepX = width / (history.length - 1);
+  const stepY = height / (maxWPM || 1);
+
+  ctx.strokeStyle = '#4a90e2';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+
+  history.forEach((entry, i) => {
+    const x = i * stepX + stepX / 2;
+    const y = height - (entry.wpm * stepY) || height;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+
+function recordRun({ wpm, rawWpm, accuracy }) {
+  const entry = {
+    date: new Date().toISOString().split('T')[0],
+    wpm,
+    rawWpm,
+    accuracy
+  };
+
+  let hist = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+  hist.push(entry);
+  if (hist.length > 30) hist = hist.slice(-30);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(hist));
+  renderHistory();
+}
+
+function addHistoryTab() {
+  const header = $('header.page-header');
+  const historyBtn = document.createElement('button');
+  historyBtn.id = 'history-tab';
+  historyBtn.className = 'option-btn';
+  historyBtn.setAttribute('aria-label', 'View typing history');
+  historyBtn.textContent = 'History';
+  const darkToggle = $('#dark-mode-toggle');
+  header.insertBefore(historyBtn, darkToggle.nextSibling);
+
+  historyBtn.addEventListener('click', () => {
+    const modal = document.createElement('div');
+    modal.style = `
+      position:fixed;top:0;left:0;width:100%;height:100%;
+      background:rgba(0,0,0,0.7);display:flex;flex-direction:column;
+      z-index:1000;
+    `;
+
+    const close = () => { modal.remove(); };
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Close';
+    closeBtn.style = 'margin:1rem;background:#fff;padding:.5rem;cursor:pointer;';
+    closeBtn.onclick = () => { close(); };
+    modal.appendChild(closeBtn);
+
+    const title = document.createElement('h2');
+    title.textContent = 'Typing history';
+    title.style = 'margin:1rem;color:#fff;';
+    modal.appendChild(title);
+
+    const canvas = document.createElement('canvas');
+    canvas.id = 'history-canvas';
+    canvas.width = 360;
+    canvas.height = 120;
+    canvas.style = 'margin:1rem auto;';
+    modal.appendChild(canvas);
+
+    const list = document.createElement('ul');
+    list.style = 'list-none;padding:0 1rem;flex:1;overflow:auto;';
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const history = raw ? JSON.parse(raw) : [];
+    history.forEach(r => {
+      const li = document.createElement('li');
+      li.style = 'margin:.3rem 0;color:#ddd;';
+      li.textContent = `${r.date} – WPM: ${r.wpm} – Accuracy: ${r.accuracy}%`;
+      list.appendChild(li);
+    });
+    modal.appendChild(list);
+    document.body.appendChild(modal);
+  });
+
+  renderHistory();
+}
+
+/* hook it up after every test */
+const originalEndTest = window.endTest;
+window.endTest = function() {
+  clearInterval(timer);
+  testActive = false;
+  quoteInputElement.disabled = true;
+  bodyElement.classList.remove('test-active');
+  bodyElement.classList.add('results-visible');
+
+  const stats = calculateFinalStats();
+  displayFinalStats(stats);
+
+  recordRun({ wpm: stats.wpm, rawWpm: stats.rawWpm, accuracy: stats.accuracy });
+
+  quoteInputElement.blur();
+  caretElement.classList.add('blinking');
+};
+
+/* initialise the new tab */
+addHistoryTab();

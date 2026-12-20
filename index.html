@@ -23,6 +23,8 @@
                     </button>
                     <button class="option-btn" data-time="30">30s</button>
                     <button class="option-btn" data-time="60">60s</button>
+                    <input type="number" id="custom-duration" value="15" min="1" style="width:40px;margin-left:10px;">
+                    <button class="option-btn" data-time="custom">Custom</button>
                 </div>
                 <div class="setting-group" id="text-mode-settings">
                     <button class="option-btn active" data-mode="lowercase">
@@ -30,6 +32,10 @@
                     </button>
                     <button class="option-btn" data-mode="normal">Abc.</button>
                 </div>
+            </div>
+            <div class="setting-group" id="word-list-settings">
+                <button class="option-btn" id="import-words-btn">Import words</button>
+                <input type="file" id="words-file" accept=".json,.txt" style="display:none;">
             </div>
             <div class="dark-mode-toggle-container">
                 <div class="toggle-switch" id="dark-mode-toggle">
