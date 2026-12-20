@@ -248,9 +248,176 @@ const WORDS = [
   "year",
 ];
 
+const CHONK_WORDS = [
+  "absolute",
+  "afternoon",
+  "algorithm",
+  "apartment",
+  "appreciate",
+  "architect",
+  "atmosphere",
+  "available",
+  "background",
+  "backpack",
+  "beautiful",
+  "beginning",
+  "blueberry",
+  "blueprint",
+  "breakfast",
+  "brilliant",
+  "butterscotch",
+  "calendar",
+  "campfire",
+  "candidate",
+  "cardamom",
+  "challenge",
+  "character",
+  "chocolate",
+  "chonkiest",
+  "cinnamon",
+  "classroom",
+  "clockwise",
+  "comfortable",
+  "community",
+  "companion",
+  "confident",
+  "connection",
+  "container",
+  "croissant",
+  "curiosity",
+  "dangerous",
+  "dashboard",
+  "daydream",
+  "delightful",
+  "developer",
+  "different",
+  "difficult",
+  "direction",
+  "discovery",
+  "downtown",
+  "education",
+  "efficient",
+  "elephants",
+  "equipment",
+  "essential",
+  "everything",
+  "excellent",
+  "experience",
+  "fantastic",
+  "fireplace",
+  "flashlight",
+  "footprint",
+  "foundation",
+  "framework",
+  "friendly",
+  "gathering",
+  "generator",
+  "gigantic",
+  "graduation",
+  "grandparent",
+  "grapefruit",
+  "groundwork",
+  "hamburger",
+  "happiness",
+  "headphones",
+  "hedgehog",
+  "highlight",
+  "horizon",
+  "household",
+  "important",
+  "incredible",
+  "ingredient",
+  "instrument",
+  "interface",
+  "javascript",
+  "jellyfish",
+  "keyboard",
+  "knowledge",
+  "landscape",
+  "lightning",
+  "macaroni",
+  "magnitude",
+  "marshmallow",
+  "mechanical",
+  "milestone",
+  "momentum",
+  "mountains",
+  "necessary",
+  "newsletter",
+  "notebook",
+  "oatmeal",
+  "occasionally",
+  "orchestra",
+  "otherwise",
+  "pancakes",
+  "paragraph",
+  "particular",
+  "peaceful",
+  "pendulum",
+  "pineapple",
+  "playground",
+  "portfolio",
+  "practical",
+  "production",
+  "publisher",
+  "question",
+  "raindrop",
+  "raspberry",
+  "rectangle",
+  "remember",
+  "resolution",
+  "restaurant",
+  "sandwich",
+  "saturday",
+  "scattering",
+  "screenshot",
+  "sculpture",
+  "separator",
+  "shoulders",
+  "signature",
+  "skateboard",
+  "snowflake",
+  "something",
+  "sparkling",
+  "squirrel",
+  "strawberry",
+  "structure",
+  "sunflower",
+  "surprise",
+  "telescope",
+  "temperature",
+  "thunderbolt",
+  "tomorrow",
+  "traditional",
+  "trampoline",
+  "umbrella",
+  "understand",
+  "universe",
+  "vegetable",
+  "watermelon",
+  "wednesday",
+  "wonderful",
+  "workshop",
+  "yesterday",
+];
+
+const HISTORY_KEY = "chonkeytypeHistory";
+const PBS_KEY = "chonkeytypePBs";
+const MAX_HISTORY = 30;
+
 const bodyElement = document.body;
 const darkModeToggle = document.getElementById("dark-mode-toggle");
 const soundToggle = document.getElementById("sound-toggle");
+const historyToggle = document.getElementById("history-toggle");
+const historyModal = document.getElementById("history-modal");
+const historyCloseBtn = document.getElementById("history-close-btn");
+const historyClearBtn = document.getElementById("history-clear-btn");
+const historyCountElement = document.getElementById("history-count");
+const historyBestElement = document.getElementById("history-best");
+const historyAvgElement = document.getElementById("history-avg");
+const historyChartCanvas = document.getElementById("history-chart");
+const historyListElement = document.getElementById("history-list");
+const historyEmptyElement = document.getElementById("history-empty");
 const quoteDisplayElement = document.getElementById("quote-display");
 const quoteInputElement = document.getElementById("quote-input");
 const caretElement = document.getElementById("caret");
@@ -263,6 +430,7 @@ const resultsRestartBtn = document.getElementById("results-restart-btn");
 const copyResultBtn = document.getElementById("copy-result-btn");
 const copyResultLabel = document.getElementById("copy-result-label");
 const wpmChartCanvas = document.getElementById("wpm-chart");
+const pbBadgeElement = document.getElementById("pb-badge");
 const finalWpmElement = document.getElementById("final-wpm");
 const finalRawWpmElement = document.getElementById("final-raw-wpm");
 const finalAccuracyElement = document.getElementById("final-accuracy");
@@ -274,6 +442,8 @@ const finalModeElement = document.getElementById("final-mode");
 let timer;
 let caretIdleTimer;
 let copyResetTimer;
+let clearConfirmTimer;
+let clearConfirmPending = false;
 let testActive = false;
 let testDuration = 15;
 let timeElapsed = 0;
@@ -287,6 +457,7 @@ let lastStats = null;
 let previousInputLength = 0;
 let soundEnabled = false;
 let audioCtx = null;
+let dailyRng = null;
 
 function ensureAudioContext() {
   if (!audioCtx) {
@@ -346,7 +517,187 @@ function playKeySound(kind = "normal") {
 
 quoteInputElement.addEventListener("input", handleInput);
 
+function getTodayKey() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function hashSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createSeededRng(seedStr) {
+  let a = hashSeed(seedStr);
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function getModeLabel(mode) {
+  if (mode === "normal") return "Abc.";
+  if (mode === "chonks") return "chonks";
+  if (mode === "daily") return `daily · ${getTodayKey()}`;
+  return "abc";
+}
+
+function getModeShortLabel(mode) {
+  if (mode === "normal") return "Abc.";
+  if (mode === "chonks") return "chonks";
+  if (mode === "daily") return "daily";
+  return "abc";
+}
+
+function loadHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory(entries) {
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(-MAX_HISTORY)));
+}
+
+function loadPBs() {
+  try {
+    const raw = localStorage.getItem(PBS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function recordRun(stats) {
+  const history = loadHistory();
+  const entry = {
+    date: getTodayKey(),
+    wpm: stats.wpm,
+    rawWpm: stats.rawWpm,
+    accuracy: stats.accuracy,
+    tier: stats.tier,
+    duration: testDuration,
+    mode: textMode,
+  };
+  history.push(entry);
+  saveHistory(history);
+
+  const pbKey = `${testDuration}-${textMode}`;
+  const pbs = loadPBs();
+  const previousBest = typeof pbs[pbKey] === "number" ? pbs[pbKey] : null;
+  const isNewPB = stats.wpm > 0 && (previousBest === null || stats.wpm > previousBest);
+
+  if (isNewPB) {
+    pbs[pbKey] = stats.wpm;
+    localStorage.setItem(PBS_KEY, JSON.stringify(pbs));
+  }
+
+  return isNewPB;
+}
+
+function isHistoryOpen() {
+  return !historyModal.hidden;
+}
+
+function openHistoryModal() {
+  clearConfirmPending = false;
+  historyClearBtn.innerText = "clear";
+  historyModal.hidden = false;
+  renderHistoryModal();
+}
+
+function closeHistoryModal() {
+  clearConfirmPending = false;
+  clearTimeout(clearConfirmTimer);
+  historyClearBtn.innerText = "clear";
+  historyModal.hidden = true;
+  if (!bodyElement.classList.contains("results-visible")) {
+    quoteInputElement.focus();
+  }
+}
+
+function renderHistoryModal() {
+  const history = loadHistory();
+  const count = history.length;
+
+  historyCountElement.innerText = String(count);
+  if (count === 0) {
+    historyBestElement.innerText = "0";
+    historyAvgElement.innerText = "0";
+    historyListElement.innerHTML = "";
+    historyEmptyElement.hidden = false;
+    drawLineChart(historyChartCanvas, [], { xLabels: false });
+    return;
+  }
+
+  const best = Math.max(...history.map((r) => r.wpm));
+  const avg = Math.round(history.reduce((sum, r) => sum + r.wpm, 0) / count);
+
+  historyBestElement.innerText = String(best);
+  historyAvgElement.innerText = String(avg);
+  historyEmptyElement.hidden = true;
+
+  historyListElement.innerHTML = "";
+  history
+    .slice()
+    .reverse()
+    .forEach((run) => {
+      const li = document.createElement("li");
+      li.className = "history-row";
+
+      const wpmSpan = document.createElement("span");
+      wpmSpan.className = "history-wpm";
+      wpmSpan.textContent = `${run.wpm} wpm`;
+
+      const accSpan = document.createElement("span");
+      accSpan.className = "history-acc";
+      accSpan.textContent = `${run.accuracy}%`;
+
+      const metaSpan = document.createElement("span");
+      metaSpan.className = "history-meta";
+      metaSpan.textContent = `${run.duration}s · ${getModeShortLabel(run.mode)} · ${run.tier}`;
+
+      const dateSpan = document.createElement("span");
+      dateSpan.className = "history-date";
+      dateSpan.textContent = run.date;
+
+      li.append(wpmSpan, accSpan, metaSpan, dateSpan);
+      historyListElement.appendChild(li);
+    });
+
+  requestAnimationFrame(() => {
+    drawLineChart(
+      historyChartCanvas,
+      history.map((r) => r.wpm),
+      { xLabels: false },
+    );
+  });
+}
+
 document.addEventListener("keydown", (event) => {
+  if (isHistoryOpen()) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeHistoryModal();
+    }
+    return;
+  }
+
   if (testActive && event.key === "Backspace") {
     const isMac = navigator.platform.toUpperCase().includes("MAC");
     const modifierKeyPressed = isMac ? event.metaKey : event.ctrlKey;
@@ -379,10 +730,37 @@ quoteDisplayElement.addEventListener("click", () => quoteInputElement.focus());
 restartBtn.addEventListener("click", () => startNewTest());
 resultsRestartBtn.addEventListener("click", () => startNewTest());
 
+historyToggle.addEventListener("click", () => openHistoryModal());
+historyCloseBtn.addEventListener("click", () => closeHistoryModal());
+historyModal.addEventListener("click", (e) => {
+  if (e.target === historyModal) {
+    closeHistoryModal();
+  }
+});
+historyClearBtn.addEventListener("click", () => {
+  if (!clearConfirmPending) {
+    clearConfirmPending = true;
+    historyClearBtn.innerText = "confirm?";
+    clearTimeout(clearConfirmTimer);
+    clearConfirmTimer = setTimeout(() => {
+      clearConfirmPending = false;
+      historyClearBtn.innerText = "clear";
+    }, 3000);
+    return;
+  }
+  localStorage.removeItem(HISTORY_KEY);
+  localStorage.removeItem(PBS_KEY);
+  clearConfirmPending = false;
+  clearTimeout(clearConfirmTimer);
+  historyClearBtn.innerText = "clear";
+  renderHistoryModal();
+});
+
 copyResultBtn.addEventListener("click", () => {
   if (!lastStats) return;
-  const modeLabel = textMode === "normal" ? "Abc." : "abc";
-  const summary = `chonkeytype · ${lastStats.wpm} WPM · ${lastStats.accuracy}% acc · ${lastStats.tier} · ${testDuration}s (${modeLabel})`;
+  const modeLabel = getModeLabel(textMode);
+  const pbTag = lastStats.isNewPB ? " · NEW PB" : "";
+  const summary = `chonkeytype · ${lastStats.wpm} WPM · ${lastStats.accuracy}% acc · ${lastStats.tier}${pbTag} · ${testDuration}s (${modeLabel})`;
 
   const onCopied = () => {
     clearTimeout(copyResetTimer);
@@ -420,7 +798,15 @@ function fallbackCopy(text, onDone) {
 window.addEventListener("resize", () => {
   moveCaret();
   if (bodyElement.classList.contains("results-visible")) {
-    drawWpmChart(wpmHistory);
+    drawLineChart(wpmChartCanvas, wpmHistory);
+  }
+  if (isHistoryOpen()) {
+    const history = loadHistory();
+    drawLineChart(
+      historyChartCanvas,
+      history.map((r) => r.wpm),
+      { xLabels: false },
+    );
   }
 });
 
@@ -441,7 +827,15 @@ darkModeToggle.addEventListener("click", () => {
   localStorage.setItem("theme", newTheme);
 
   if (bodyElement.classList.contains("results-visible")) {
-    drawWpmChart(wpmHistory);
+    drawLineChart(wpmChartCanvas, wpmHistory);
+  }
+  if (isHistoryOpen()) {
+    const history = loadHistory();
+    drawLineChart(
+      historyChartCanvas,
+      history.map((r) => r.wpm),
+      { xLabels: false },
+    );
   }
 });
 
@@ -467,13 +861,21 @@ textModeSettings.addEventListener("click", (e) => {
 });
 
 function generateWords(count) {
+  const pool =
+    textMode === "chonks"
+      ? CHONK_WORDS
+      : textMode === "daily"
+        ? WORDS.concat(CHONK_WORDS.slice(0, 60))
+        : WORDS;
+  const rng = textMode === "daily" && dailyRng ? dailyRng : Math.random;
+
   const words = [];
   let lastWord = "";
   for (let i = 0; i < count; i++) {
     let word;
     do {
-      word = WORDS[Math.floor(Math.random() * WORDS.length)];
-    } while (word === lastWord && WORDS.length > 1);
+      word = pool[Math.floor(rng() * pool.length)];
+    } while (word === lastWord && pool.length > 1);
     words.push(word);
     lastWord = word;
   }
@@ -731,22 +1133,23 @@ function displayFinalStats(stats) {
   finalTierElement.innerText = stats.tier;
   finalCharsElement.innerText = `${stats.correctChars}/${stats.incorrectChars}`;
   finalTimeElement.innerText = `${testDuration}s`;
-  finalModeElement.innerText = textMode === "normal" ? "Abc." : "abc";
+  finalModeElement.innerText = getModeLabel(textMode);
+  pbBadgeElement.hidden = !stats.isNewPB;
 }
 
-function drawWpmChart(history) {
-  if (!wpmChartCanvas) return;
-  const rect = wpmChartCanvas.parentElement.getBoundingClientRect();
+function drawLineChart(canvas, history, options = {}) {
+  if (!canvas || !canvas.parentElement) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
 
   const dpr = window.devicePixelRatio || 1;
   const width = rect.width;
   const height = rect.height;
 
-  wpmChartCanvas.width = Math.round(width * dpr);
-  wpmChartCanvas.height = Math.round(height * dpr);
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
 
-  const ctx = wpmChartCanvas.getContext("2d");
+  const ctx = canvas.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, width, height);
 
@@ -756,13 +1159,14 @@ function drawWpmChart(history) {
   const mutedColor = styles.getPropertyValue("--muted-color").trim() || "#9e9182";
   const gridColor = styles.getPropertyValue("--grid-color").trim() || "rgba(0,0,0,0.08)";
 
+  const showXLabels = options.xLabels !== false;
   const data = history.length > 0 ? history : [0];
   const maxVal = Math.max(20, Math.ceil(Math.max(...data) / 20) * 20);
 
   const padLeft = 36;
   const padRight = 14;
   const padTop = 14;
-  const padBottom = 26;
+  const padBottom = showXLabels ? 26 : 12;
   const plotW = Math.max(1, width - padLeft - padRight);
   const plotH = Math.max(1, height - padTop - padBottom);
 
@@ -786,19 +1190,22 @@ function drawWpmChart(history) {
     ctx.fillText(String(val), padLeft - 8, y);
   }
 
-  // X axis start / mid / end labels
-  ctx.textAlign = "center";
-  ctx.textBaseline = "top";
-  ctx.fillText("1s", padLeft, height - padBottom + 8);
-  if (data.length > 2) {
-    ctx.fillText(
-      `${Math.ceil(data.length / 2)}s`,
-      padLeft + plotW / 2,
-      height - padBottom + 8,
-    );
+  if (showXLabels) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    ctx.fillText("1s", padLeft, height - padBottom + 8);
+    if (data.length > 2) {
+      ctx.fillText(
+        `${Math.ceil(data.length / 2)}s`,
+        padLeft + plotW / 2,
+        height - padBottom + 8,
+      );
+    }
+    ctx.textAlign = "right";
+    ctx.fillText(`${data.length}s`, width - padRight, height - padBottom + 8);
   }
-  ctx.textAlign = "right";
-  ctx.fillText(`${data.length}s`, width - padRight, height - padBottom + 8);
+
+  if (history.length === 0) return;
 
   const getX = (i) =>
     data.length === 1
@@ -807,27 +1214,29 @@ function drawWpmChart(history) {
   const getY = (val) => padTop + plotH - (val / maxVal) * plotH;
 
   // Soft area fill under line
-  ctx.beginPath();
-  ctx.moveTo(getX(0), padTop + plotH);
-  data.forEach((val, i) => ctx.lineTo(getX(i), getY(val)));
-  ctx.lineTo(getX(data.length - 1), padTop + plotH);
-  ctx.closePath();
-  ctx.fillStyle = accentSoft;
-  ctx.fill();
+  if (data.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(getX(0), padTop + plotH);
+    data.forEach((val, i) => ctx.lineTo(getX(i), getY(val)));
+    ctx.lineTo(getX(data.length - 1), padTop + plotH);
+    ctx.closePath();
+    ctx.fillStyle = accentSoft;
+    ctx.fill();
 
-  // Main WPM line
-  ctx.beginPath();
-  data.forEach((val, i) => {
-    const x = getX(i);
-    const y = getY(val);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = 2.5;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.stroke();
+    // Main WPM line
+    ctx.beginPath();
+    data.forEach((val, i) => {
+      const x = getX(i);
+      const y = getY(val);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
 
   // Data points
   ctx.fillStyle = accentColor;
@@ -849,12 +1258,13 @@ function endTest() {
   bodyElement.classList.add("results-visible");
 
   lastStats = calculateFinalStats();
+  lastStats.isNewPB = recordRun(lastStats);
   displayFinalStats(lastStats);
   copyResultLabel.innerText = "Copy result";
   quoteInputElement.blur();
   caretElement.classList.add("blinking");
 
-  requestAnimationFrame(() => drawWpmChart(wpmHistory));
+  requestAnimationFrame(() => drawLineChart(wpmChartCanvas, wpmHistory));
 }
 
 function startNewTest() {
@@ -865,6 +1275,8 @@ function startNewTest() {
   wpmHistory = [];
   lastStats = null;
   previousInputLength = 0;
+  dailyRng =
+    textMode === "daily" ? createSeededRng(`chonkeytype-${getTodayKey()}`) : null;
   quoteInputElement.disabled = false;
   quoteInputElement.value = "";
   bodyElement.classList.remove("test-active");
