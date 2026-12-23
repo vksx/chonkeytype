@@ -482,6 +482,7 @@ body {
     z-index: -1;
     width: 0;
     height: 0;
+    font-size: 16px;
     pointer-events: none;
 }
 
@@ -769,6 +770,32 @@ body {
     background-color: var(--surface-color);
 }
 
+.history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.history-select {
+    appearance: none;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--surface-color);
+    color: var(--font-color);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    padding: 0.35rem 0.7rem;
+    cursor: pointer;
+    transition:
+        border-color var(--transition),
+        background-color var(--transition);
+}
+
+.history-select:hover {
+    border-color: var(--accent-color);
+}
+
 .history-summary {
     display: flex;
     gap: 2rem;
@@ -920,6 +947,68 @@ body.results-visible .settings {
 
 body.results-visible .results-screen {
     display: flex;
+}
+
+/* ========================================
+   RESPONSIVE POLISH
+   ======================================== */
+
+@media (max-width: 760px) {
+    :root {
+        --quote-size: clamp(1.2rem, 4.5vw, 1.6rem);
+        --quote-line-height: 1.7;
+    }
+
+    body {
+        padding: 1.25rem 1rem;
+    }
+
+    .settings {
+        margin-top: 1.25rem;
+    }
+
+    .settings-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        row-gap: 0.35rem;
+    }
+
+    .setting-divider {
+        display: none;
+    }
+
+    .results-hero {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+    }
+
+    .results-primary {
+        flex-direction: row;
+        gap: 2.25rem;
+        min-width: 0;
+    }
+
+    .primary-stat .stat-value {
+        font-size: 2.75rem;
+    }
+
+    .results-meta {
+        gap: 1.25rem 2rem;
+    }
+
+    .modal-card {
+        padding: 1.15rem;
+    }
+
+    .history-row {
+        grid-template-columns: 64px 48px 1fr;
+        gap: 0.4rem 0.6rem;
+    }
+
+    .history-date {
+        grid-column: 1 / -1;
+        text-align: left;
+    }
 }
 
 /* ========================================

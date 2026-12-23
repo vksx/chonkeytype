@@ -374,6 +374,30 @@
                     </div>
                 </div>
 
+                <div class="history-filters" aria-label="Filter history">
+                    <select
+                        id="history-filter-duration"
+                        class="history-select"
+                        aria-label="Filter by duration"
+                    >
+                        <option value="all">all times</option>
+                        <option value="15">15s</option>
+                        <option value="30">30s</option>
+                        <option value="60">60s</option>
+                    </select>
+                    <select
+                        id="history-filter-mode"
+                        class="history-select"
+                        aria-label="Filter by mode"
+                    >
+                        <option value="all">all modes</option>
+                        <option value="lowercase">abc</option>
+                        <option value="normal">Abc.</option>
+                        <option value="chonks">chonks</option>
+                        <option value="daily">daily</option>
+                    </select>
+                </div>
+
                 <div class="history-summary">
                     <div class="history-stat">
                         <span class="meta-label">runs</span>

@@ -403,6 +403,8 @@ const historyAvgElement = document.getElementById("history-avg");
 const historyChartCanvas = document.getElementById("history-chart");
 const historyListElement = document.getElementById("history-list");
 const historyEmptyElement = document.getElementById("history-empty");
+const historyFilterDuration = document.getElementById("history-filter-duration");
+const historyFilterMode = document.getElementById("history-filter-mode");
 const quoteDisplayWrapper = document.getElementById("quote-display-wrapper");
 const quoteDisplayElement = document.getElementById("quote-display");
 const quoteInputElement = document.getElementById("quote-input");
@@ -665,8 +667,20 @@ function closeHistoryModal() {
   }
 }
 
-function renderHistoryModal() {
+function getFilteredHistory() {
   const history = loadHistory();
+  const durVal = historyFilterDuration.value;
+  const modeVal = historyFilterMode.value;
+  return history.filter((run) => {
+    const durMatch = durVal === "all" || String(run.duration) === durVal;
+    const modeMatch = modeVal === "all" || run.mode === modeVal;
+    return durMatch && modeMatch;
+  });
+}
+
+function renderHistoryModal() {
+  const allHistory = loadHistory();
+  const history = getFilteredHistory();
   const count = history.length;
 
   historyCountElement.innerText = String(count);
@@ -674,6 +688,10 @@ function renderHistoryModal() {
     historyBestElement.innerText = "0";
     historyAvgElement.innerText = "0";
     historyListElement.innerHTML = "";
+    historyEmptyElement.innerText =
+      allHistory.length === 0
+        ? "No runs yet. Finish a test to start tracking your progress."
+        : "No runs match the selected filters.";
     historyEmptyElement.hidden = false;
     drawLineChart(historyChartCanvas, [], { xLabels: false });
     return;
@@ -773,6 +791,8 @@ resultsRestartBtn.addEventListener("click", () => startNewTest());
 
 historyToggle.addEventListener("click", () => openHistoryModal());
 historyCloseBtn.addEventListener("click", () => closeHistoryModal());
+historyFilterDuration.addEventListener("change", () => renderHistoryModal());
+historyFilterMode.addEventListener("change", () => renderHistoryModal());
 historyModal.addEventListener("click", (e) => {
   if (e.target === historyModal) {
     closeHistoryModal();
@@ -842,7 +862,7 @@ window.addEventListener("resize", () => {
     drawLineChart(wpmChartCanvas, wpmHistory, { secondary: rawWpmHistory });
   }
   if (isHistoryOpen()) {
-    const history = loadHistory();
+    const history = getFilteredHistory();
     drawLineChart(
       historyChartCanvas,
       history.map((r) => r.wpm),
@@ -871,7 +891,7 @@ darkModeToggle.addEventListener("click", () => {
     drawLineChart(wpmChartCanvas, wpmHistory, { secondary: rawWpmHistory });
   }
   if (isHistoryOpen()) {
-    const history = loadHistory();
+    const history = getFilteredHistory();
     drawLineChart(
       historyChartCanvas,
       history.map((r) => r.wpm),
