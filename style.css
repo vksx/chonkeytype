@@ -22,8 +22,9 @@
     --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-    --quote-size: 1.75rem;
-    --quote-line-height: 1.85;
+    --quote-size: 2rem;
+    --quote-line-height: 1.65;
+    --stage-max-width: 1280px;
 }
 
 [data-theme="dark"] {
@@ -89,7 +90,7 @@ body {
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    max-width: 1040px;
+    max-width: var(--stage-max-width);
     margin: 0 auto;
     gap: 1rem;
 }
@@ -223,7 +224,7 @@ body {
 
 .settings {
     width: 100%;
-    max-width: 1040px;
+    max-width: var(--stage-max-width);
     margin: 2rem auto 0;
     display: flex;
     justify-content: center;
@@ -288,7 +289,7 @@ body {
     justify-content: center;
     flex-grow: 1;
     width: 100%;
-    max-width: 960px;
+    max-width: var(--stage-max-width);
     margin: 0 auto;
     padding: 1.5rem 0 2.5rem;
 }
@@ -325,6 +326,10 @@ body {
 }
 
 .quote-display {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    column-gap: 0.6em;
     font-size: var(--quote-size);
     letter-spacing: 0.015em;
     line-height: var(--quote-line-height);
@@ -335,12 +340,29 @@ body {
     cursor: text;
     width: 100%;
     color: var(--muted-color);
-    word-wrap: break-word;
-    overflow-wrap: break-word;
 }
 
-.quote-display span {
-    transition: color 0.06s ease;
+.word {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.word.error::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0.16em;
+    height: 2px;
+    border-radius: 2px;
+    background-color: var(--incorrect-color);
+    opacity: 0.85;
+}
+
+.quote-display .letter {
+    transition: color 0.1s ease;
 }
 
 .quote-display .correct {
@@ -349,6 +371,10 @@ body {
 
 .quote-display .incorrect {
     color: var(--incorrect-color);
+}
+
+.quote-display .extra {
+    opacity: 0.72;
 }
 
 .quote-display .current {
@@ -360,15 +386,27 @@ body {
     position: absolute;
     top: 0;
     left: 0;
-    width: 3px;
-    border-radius: 3px;
+    font-size: var(--quote-size);
+    width: 0.1em;
+    height: 1.2em;
+    border-radius: 0.5rem;
     background-color: var(--caret-color);
     transition:
-        transform 80ms ease-out,
+        transform 100ms cubic-bezier(0.35, 0.25, 0.65, 0.75),
         opacity 0.2s ease;
     pointer-events: none;
     opacity: 0;
     will-change: transform;
+}
+
+.caret.no-transition {
+    transition: opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .caret {
+        transition: opacity 0.2s ease;
+    }
 }
 
 .caret.blinking {
@@ -415,7 +453,7 @@ body {
     justify-content: center;
     flex-grow: 1;
     width: 100%;
-    max-width: 960px;
+    max-width: var(--stage-max-width);
     margin: 0 auto;
     padding: 1.5rem 0 2.5rem;
     gap: 2.25rem;
@@ -744,7 +782,7 @@ body {
 
 .footer {
     width: 100%;
-    max-width: 1040px;
+    max-width: var(--stage-max-width);
     margin: 0 auto;
     text-align: center;
     color: var(--muted-color);

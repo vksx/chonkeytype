@@ -448,16 +448,18 @@ let testActive = false;
 let testDuration = 15;
 let timeElapsed = 0;
 let textMode = "lowercase";
-let errors = 0;
-let totalTyped = 0;
-let currentQuote = "";
-let charIndexOffset = 0;
+let wordsList = [];
+let typedWords = [];
+let activeWordIndex = 0;
+let wordOffset = 0;
 let wpmHistory = [];
 let lastStats = null;
-let previousInputLength = 0;
+let previousWordLength = 0;
 let soundEnabled = false;
 let audioCtx = null;
 let dailyRng = null;
+
+const MAX_EXTRA_CHARS = 10;
 
 function ensureAudioContext() {
   if (!audioCtx) {
@@ -706,6 +708,11 @@ document.addEventListener("keydown", (event) => {
       handleWordErase();
       return;
     }
+    if (quoteInputElement.value.length === 0) {
+      event.preventDefault();
+      goToPreviousWord();
+      return;
+    }
   }
 
   if (event.key === "Enter") {
@@ -796,7 +803,7 @@ function fallbackCopy(text, onDone) {
 }
 
 window.addEventListener("resize", () => {
-  moveCaret();
+  moveCaret({ instant: true });
   if (bodyElement.classList.contains("results-visible")) {
     drawLineChart(wpmChartCanvas, wpmHistory);
   }
@@ -880,24 +887,21 @@ function generateWords(count) {
     lastWord = word;
   }
 
-  let text = words.join(" ");
-
   if (textMode === "normal") {
-    text = text.charAt(0).toUpperCase() + text.slice(1);
-    const wordArr = text.split(" ");
+    words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
     let sentenceLength = 0;
     const minSentence = 6;
     const maxSentence = 10;
     let nextSentence =
       Math.floor(Math.random() * (maxSentence - minSentence + 1)) + minSentence;
 
-    for (let i = 0; i < wordArr.length - 1; i++) {
+    for (let i = 0; i < words.length - 1; i++) {
       sentenceLength++;
       if (sentenceLength >= nextSentence) {
-        wordArr[i] += ".";
-        if (wordArr[i + 1]) {
-          wordArr[i + 1] =
-            wordArr[i + 1].charAt(0).toUpperCase() + wordArr[i + 1].slice(1);
+        words[i] += ".";
+        if (words[i + 1]) {
+          words[i + 1] =
+            words[i + 1].charAt(0).toUpperCase() + words[i + 1].slice(1);
         }
         sentenceLength = 0;
         nextSentence =
@@ -905,71 +909,141 @@ function generateWords(count) {
           minSentence;
       }
     }
-    text = wordArr.join(" ");
   }
-  return text;
+  return words;
+}
+
+function createWordElement(word) {
+  const wordSpan = document.createElement("span");
+  wordSpan.className = "word";
+
+  for (let i = 0; i < word.length; i++) {
+    const letterSpan = document.createElement("span");
+    letterSpan.className = "letter";
+    letterSpan.textContent = word[i];
+    wordSpan.appendChild(letterSpan);
+  }
+  return wordSpan;
+}
+
+function getWordElement(index) {
+  const visibleIndex = index - wordOffset;
+  if (visibleIndex < 0) return null;
+  return quoteDisplayElement.children[visibleIndex] || null;
+}
+
+function updateWordDisplay(index, { committed = false } = {}) {
+  const wordEl = getWordElement(index);
+  const targetWord = wordsList[index];
+  if (!wordEl || targetWord == null) return;
+
+  const typed = typedWords[index] || "";
+  const isCurrent = index === activeWordIndex;
+
+  // Remove any previously appended extra letter spans
+  while (wordEl.children.length > targetWord.length) {
+    wordEl.removeChild(wordEl.lastChild);
+  }
+
+  for (let i = 0; i < targetWord.length; i++) {
+    const letterSpan = wordEl.children[i];
+    letterSpan.classList.remove("correct", "incorrect", "current");
+
+    if (i < typed.length) {
+      if (typed[i] === targetWord[i]) {
+        letterSpan.classList.add("correct");
+      } else {
+        letterSpan.classList.add("incorrect");
+      }
+    } else if (isCurrent && i === typed.length) {
+      letterSpan.classList.add("current");
+    }
+  }
+
+  // Render extra characters typed past the end of the target word
+  for (let i = targetWord.length; i < typed.length; i++) {
+    const extraSpan = document.createElement("span");
+    extraSpan.className = "letter extra incorrect";
+    extraSpan.textContent = typed[i];
+    wordEl.appendChild(extraSpan);
+  }
+
+  if (committed && typed !== targetWord) {
+    wordEl.classList.add("error");
+  } else {
+    wordEl.classList.remove("error");
+  }
 }
 
 function appendNewText() {
-  const newWords = generateWords(25);
-  const textToAppend = " " + newWords;
-  currentQuote += textToAppend;
-
-  textToAppend.split("").forEach((character) => {
-    const characterSpan = document.createElement("span");
-    characterSpan.innerText = character;
-    quoteDisplayElement.appendChild(characterSpan);
-  });
+  const newWords = generateWords(35);
+  wordsList.push(...newWords);
+  const fragment = document.createDocumentFragment();
+  newWords.forEach((word) => fragment.appendChild(createWordElement(word)));
+  quoteDisplayElement.appendChild(fragment);
 }
 
 function renderNewText() {
   quoteDisplayElement.innerHTML = "";
-  currentQuote = generateWords(40);
-  currentQuote.split("").forEach((character) => {
-    const characterSpan = document.createElement("span");
-    characterSpan.innerText = character;
-    quoteDisplayElement.appendChild(characterSpan);
-  });
-  if (quoteDisplayElement.firstChild) {
-    quoteDisplayElement.firstChild.classList.add("current");
-  }
+  wordsList = generateWords(65);
+  typedWords = [];
+  activeWordIndex = 0;
+  wordOffset = 0;
+
+  const fragment = document.createDocumentFragment();
+  wordsList.forEach((word) => fragment.appendChild(createWordElement(word)));
+  quoteDisplayElement.appendChild(fragment);
+
+  updateWordDisplay(0);
 }
 
-function computeStats(typedValue, targetQuote, elapsedSeconds) {
-  const safeTyped = typedValue || "";
-  const safeTarget = targetQuote || "";
-  const totalChars = safeTyped.length;
-
+function computeStats(elapsedSeconds) {
   let correctChars = 0;
-  for (let i = 0; i < totalChars; i++) {
-    if (safeTyped[i] === safeTarget[i]) {
-      correctChars++;
-    }
-  }
-  const incorrectChars = totalChars - correctChars;
-
-  // Word-based net WPM:
-  // - Completed words count (word.length + 1 for the space) when exact match.
-  // - The final in-progress word counts its chars if it cleanly matches the target prefix.
-  const quoteWords = safeTarget.split(" ");
-  const typedWords = safeTyped.split(" ");
+  let incorrectChars = 0;
+  let totalChars = 0;
   let correctWordChars = 0;
 
-  for (let i = 0; i < typedWords.length; i++) {
-    const typedWord = typedWords[i];
-    const targetWord = quoteWords[i];
+  // Completed words before the active word
+  for (let i = 0; i < activeWordIndex; i++) {
+    const targetWord = wordsList[i];
+    const typedWord = typedWords[i] || "";
     if (targetWord == null) break;
 
-    const isLastWord = i === typedWords.length - 1;
-    if (isLastWord) {
-      if (typedWord === targetWord) {
-        correctWordChars += targetWord.length;
-      } else if (typedWord.length > 0 && targetWord.startsWith(typedWord)) {
-        correctWordChars += typedWord.length;
+    for (let j = 0; j < typedWord.length; j++) {
+      totalChars++;
+      if (j < targetWord.length && typedWord[j] === targetWord[j]) {
+        correctChars++;
+      } else {
+        incorrectChars++;
       }
-    } else if (typedWord === targetWord) {
-      correctWordChars += targetWord.length + 1;
     }
+
+    // Count the separating space press
+    totalChars++;
+    if (typedWord === targetWord) {
+      correctChars++;
+      correctWordChars += targetWord.length + 1;
+    } else {
+      incorrectChars++;
+    }
+  }
+
+  // Active in-progress word
+  const activeTarget = wordsList[activeWordIndex] || "";
+  const activeTyped = typedWords[activeWordIndex] || "";
+  for (let j = 0; j < activeTyped.length; j++) {
+    totalChars++;
+    if (j < activeTarget.length && activeTyped[j] === activeTarget[j]) {
+      correctChars++;
+    } else {
+      incorrectChars++;
+    }
+  }
+  if (
+    activeTyped.length > 0 &&
+    (activeTyped === activeTarget || activeTarget.startsWith(activeTyped))
+  ) {
+    correctWordChars += activeTyped.length;
   }
 
   const minutes = elapsedSeconds > 0 ? elapsedSeconds / 60 : 0;
@@ -990,8 +1064,7 @@ function computeStats(typedValue, targetQuote, elapsedSeconds) {
 }
 
 function computeCurrentWpm(elapsedSeconds) {
-  return computeStats(quoteInputElement.value, currentQuote, elapsedSeconds)
-    .wpm;
+  return computeStats(elapsedSeconds).wpm;
 }
 
 function startTimer() {
@@ -1027,66 +1100,100 @@ function resetCaretIdleBlink() {
   }, 500);
 }
 
+function goToPreviousWord() {
+  if (activeWordIndex <= wordOffset) return;
+
+  const prevIndex = activeWordIndex - 1;
+  const prevTarget = wordsList[prevIndex];
+  const prevTyped = typedWords[prevIndex] || "";
+
+  // Only allow stepping back into the previous word when it had an error
+  if (prevTyped === prevTarget) return;
+
+  const leavingIndex = activeWordIndex;
+  activeWordIndex = prevIndex;
+  updateWordDisplay(leavingIndex);
+  updateWordDisplay(activeWordIndex);
+
+  quoteInputElement.value = prevTyped;
+  previousWordLength = prevTyped.length;
+  moveCaret();
+  resetCaretIdleBlink();
+}
+
 function handleWordErase() {
-  const value = quoteInputElement.value;
-  const quoteSpans = quoteDisplayElement.querySelectorAll("span");
-
-  if (value.length === 0) {
-    return;
-  }
-
-  let lastCharIndex = value.length - 1;
-  while (lastCharIndex >= 0 && value[lastCharIndex] === " ") {
-    lastCharIndex--;
-  }
-
-  if (lastCharIndex < 0) {
+  if (quoteInputElement.value.length > 0) {
+    typedWords[activeWordIndex] = "";
     quoteInputElement.value = "";
-    handleInput();
+    previousWordLength = 0;
+    updateWordDisplay(activeWordIndex);
+    moveCaret();
+    resetCaretIdleBlink();
     return;
   }
 
-  const wordEndIndex = lastCharIndex;
-  let wordStartIndex = value.lastIndexOf(" ", wordEndIndex);
-  wordStartIndex = wordStartIndex === -1 ? 0 : wordStartIndex + 1;
+  if (activeWordIndex <= wordOffset) return;
 
-  let isLastWordCorrect = true;
-  for (let i = wordStartIndex; i <= wordEndIndex; i++) {
-    const visibleIndex = i - charIndexOffset;
-    if (
-      visibleIndex < 0 ||
-      !quoteSpans[visibleIndex] ||
-      !quoteSpans[visibleIndex].classList.contains("correct")
-    ) {
-      isLastWordCorrect = false;
-      break;
-    }
-  }
+  const prevIndex = activeWordIndex - 1;
+  const prevTarget = wordsList[prevIndex];
+  const prevTyped = typedWords[prevIndex] || "";
+  if (prevTyped === prevTarget) return;
 
-  quoteInputElement.value = isLastWordCorrect
-    ? value.substring(0, wordEndIndex + 1)
-    : value.substring(0, wordStartIndex);
-  handleInput();
+  const leavingIndex = activeWordIndex;
+  activeWordIndex = prevIndex;
+  typedWords[activeWordIndex] = "";
+  quoteInputElement.value = "";
+  previousWordLength = 0;
+  updateWordDisplay(leavingIndex);
+  updateWordDisplay(activeWordIndex);
+  moveCaret();
+  resetCaretIdleBlink();
 }
 
 function handleInput() {
-  let rawValue = quoteInputElement.value;
-  if (rawValue.includes("\n") || rawValue.includes("\r")) {
-    rawValue = rawValue.replace(/[\r\n]/g, "");
-  }
-  // Ignore leading space or accidental consecutive spaces to prevent word-index desync
-  if (rawValue.startsWith(" ")) {
-    rawValue = rawValue.trimStart();
-  }
-  if (rawValue.includes("  ")) {
-    rawValue = rawValue.replace(/ {2,}/g, " ");
-  }
-  if (rawValue !== quoteInputElement.value) {
-    quoteInputElement.value = rawValue;
+  let rawValue = quoteInputElement.value.replace(/[\r\n]/g, "");
+
+  // Space commits the current word and advances immediately, even after a mistake
+  if (rawValue.includes(" ")) {
+    const firstSpaceIndex = rawValue.indexOf(" ");
+    const beforeSpace = rawValue.slice(0, firstSpaceIndex);
+
+    // Ignore leading space on an empty word so accidental double-spaces don't skip words
+    if (beforeSpace.length === 0) {
+      quoteInputElement.value = "";
+      previousWordLength = 0;
+      return;
+    }
+
+    if (!testActive) {
+      startTimer();
+    }
+
+    const targetWord = wordsList[activeWordIndex] || "";
+    const committedWord = beforeSpace.slice(0, targetWord.length + MAX_EXTRA_CHARS);
+    typedWords[activeWordIndex] = committedWord;
+    updateWordDisplay(activeWordIndex, { committed: true });
+
+    playKeySound(committedWord === targetWord ? "space" : "error");
+
+    activeWordIndex++;
+    if (activeWordIndex >= wordsList.length - 30) {
+      appendNewText();
+    }
+
+    typedWords[activeWordIndex] = "";
+    quoteInputElement.value = "";
+    previousWordLength = 0;
+    updateWordDisplay(activeWordIndex);
+
+    const shifted = shiftLines();
+    moveCaret({ instant: shifted });
+    resetCaretIdleBlink();
+    return;
   }
 
   if (!testActive && rawValue.length === 0) {
-    previousInputLength = 0;
+    previousWordLength = 0;
     return;
   }
 
@@ -1094,57 +1201,25 @@ function handleInput() {
     startTimer();
   }
 
-  const quoteArray = quoteDisplayElement.querySelectorAll("span");
-  const inputArray = rawValue.split("");
-  const newLength = inputArray.length;
-
-  // Track full-text totals against currentQuote (not just visible spans after shiftLines)
-  totalTyped = newLength;
-  errors = 0;
-  for (let i = 0; i < newLength; i++) {
-    if (inputArray[i] !== currentQuote[i]) {
-      errors++;
-    }
+  const targetWord = wordsList[activeWordIndex] || "";
+  const maxLength = targetWord.length + MAX_EXTRA_CHARS;
+  if (rawValue.length > maxLength) {
+    rawValue = rawValue.slice(0, maxLength);
+  }
+  if (rawValue !== quoteInputElement.value) {
+    quoteInputElement.value = rawValue;
   }
 
-  quoteArray.forEach((characterSpan, index) => {
-    const absoluteIndex = index + charIndexOffset;
-    const character = inputArray[absoluteIndex];
-    characterSpan.classList.remove("correct", "incorrect", "current");
+  typedWords[activeWordIndex] = rawValue;
+  updateWordDisplay(activeWordIndex);
 
-    if (character == null) {
-      // Not yet typed
-    } else if (character === characterSpan.innerText) {
-      characterSpan.classList.add("correct");
-    } else {
-      characterSpan.classList.add("incorrect");
-    }
-  });
-
-  if (newLength > previousInputLength) {
-    const lastIdx = newLength - 1;
-    const lastChar = inputArray[lastIdx];
-    const expectedChar = currentQuote[lastIdx];
-    if (lastChar !== expectedChar) {
-      playKeySound("error");
-    } else if (lastChar === " ") {
-      playKeySound("space");
-    } else {
-      playKeySound("normal");
-    }
+  if (rawValue.length > previousWordLength) {
+    const lastIdx = rawValue.length - 1;
+    const isCorrect =
+      lastIdx < targetWord.length && rawValue[lastIdx] === targetWord[lastIdx];
+    playKeySound(isCorrect ? "normal" : "error");
   }
-  previousInputLength = newLength;
-
-  const currentVisibleIndex = totalTyped - charIndexOffset;
-  if (currentVisibleIndex < quoteArray.length) {
-    quoteArray[currentVisibleIndex].classList.add("current");
-  }
-
-  shiftLines();
-
-  if (totalTyped > charIndexOffset + quoteArray.length - 200) {
-    appendNewText();
-  }
+  previousWordLength = rawValue.length;
 
   moveCaret();
   resetCaretIdleBlink();
@@ -1160,7 +1235,7 @@ function getChonkTier(wpm) {
 }
 
 function calculateFinalStats() {
-  return computeStats(quoteInputElement.value, currentQuote, testDuration);
+  return computeStats(testDuration);
 }
 
 function displayFinalStats(stats) {
@@ -1311,7 +1386,7 @@ function startNewTest() {
   timeElapsed = 0;
   wpmHistory = [];
   lastStats = null;
-  previousInputLength = 0;
+  previousWordLength = 0;
   dailyRng =
     textMode === "daily" ? createSeededRng(`chonkeytype-${getTodayKey()}`) : null;
   quoteInputElement.disabled = false;
@@ -1321,56 +1396,74 @@ function startNewTest() {
 
   timerDisplayElement.innerText = testDuration;
   liveWpmElement.innerText = "0 wpm";
-  errors = 0;
-  totalTyped = 0;
-  charIndexOffset = 0;
 
   renderNewText();
   caretElement.classList.add("blinking");
-  moveCaret();
+  moveCaret({ instant: true });
   quoteInputElement.focus();
 }
 
 function shiftLines() {
-  const currentSpan = quoteDisplayElement.querySelector(".current");
-  if (!currentSpan) return;
+  const currentWordEl = getWordElement(activeWordIndex);
+  if (!currentWordEl) return false;
 
   const computedStyle = window.getComputedStyle(quoteDisplayElement);
   const lineHeight = parseFloat(computedStyle.lineHeight);
-  if (isNaN(lineHeight)) return;
+  if (isNaN(lineHeight)) return false;
 
-  if (currentSpan.offsetTop >= 2 * lineHeight) {
-    const quoteSpans = Array.from(quoteDisplayElement.querySelectorAll("span"));
-    const firstSpanOfSecondLineIndex = quoteSpans.findIndex(
-      (span) => span.offsetTop >= lineHeight,
+  if (currentWordEl.offsetTop >= lineHeight * 1.5) {
+    const wordEls = Array.from(quoteDisplayElement.children);
+    const firstWordOfSecondLineIndex = wordEls.findIndex(
+      (wordEl) => wordEl.offsetTop >= lineHeight * 0.5,
     );
-    const firstLineEndIndex = firstSpanOfSecondLineIndex - 1;
 
-    if (firstLineEndIndex !== -1) {
-      const spansToRemove = firstLineEndIndex + 1;
-      for (let i = 0; i < spansToRemove; i++) {
-        quoteDisplayElement.removeChild(quoteSpans[i]);
+    if (firstWordOfSecondLineIndex > 0) {
+      for (let i = 0; i < firstWordOfSecondLineIndex; i++) {
+        quoteDisplayElement.removeChild(wordEls[i]);
       }
-      charIndexOffset += spansToRemove;
+      wordOffset += firstWordOfSecondLineIndex;
+      return true;
     }
   }
+  return false;
 }
 
-function moveCaret() {
-  const currentSpan = quoteDisplayElement.querySelector(".current");
-  if (currentSpan) {
-    const caretRect = currentSpan.getBoundingClientRect();
-    const containerRect =
-      quoteDisplayElement.parentElement.getBoundingClientRect();
-
-    const top = caretRect.top - containerRect.top + 3;
-    const left = caretRect.left - containerRect.left - 1;
-
-    caretElement.style.transform = `translate(${left}px, ${top}px)`;
-    caretElement.style.height = `${Math.max(18, caretRect.height - 6)}px`;
-    caretElement.style.opacity = "1";
-  } else {
+function moveCaret({ instant = false } = {}) {
+  const wordEl = getWordElement(activeWordIndex);
+  if (!wordEl || wordEl.children.length === 0) {
     caretElement.style.opacity = "0";
+    return;
+  }
+
+  const typed = typedWords[activeWordIndex] || "";
+  const atEnd = typed.length >= wordEl.children.length;
+  const targetLetter = atEnd
+    ? wordEl.children[wordEl.children.length - 1]
+    : wordEl.children[typed.length];
+
+  const letterRect = targetLetter.getBoundingClientRect();
+  const containerRect =
+    quoteDisplayElement.parentElement.getBoundingClientRect();
+  const caretHeight =
+    parseFloat(window.getComputedStyle(caretElement).height) || 36;
+  const caretWidth =
+    parseFloat(window.getComputedStyle(caretElement).width) || 3;
+
+  const top =
+    letterRect.top - containerRect.top + (letterRect.height - caretHeight) / 2;
+  const left =
+    (atEnd ? letterRect.right : letterRect.left) -
+    containerRect.left -
+    caretWidth / 2;
+
+  if (instant) {
+    caretElement.classList.add("no-transition");
+  }
+  caretElement.style.transform = `translate(${left}px, ${top}px)`;
+  caretElement.style.opacity = "1";
+  if (instant) {
+    void caretElement.offsetHeight;
+    caretElement.classList.remove("no-transition");
   }
 }
 
