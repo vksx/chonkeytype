@@ -246,6 +246,16 @@
                     </div>
                 </div>
                 <div class="results-chart-wrap">
+                    <div class="chart-legend" aria-hidden="true">
+                        <span class="legend-item">
+                            <span class="legend-swatch solid"></span>
+                            net
+                        </span>
+                        <span class="legend-item">
+                            <span class="legend-swatch dashed"></span>
+                            raw
+                        </span>
+                    </div>
                     <canvas id="wpm-chart"></canvas>
                 </div>
             </div>
@@ -262,6 +272,10 @@
                 <div class="meta-item">
                     <div class="meta-label">characters</div>
                     <div class="meta-value" id="final-chars">0/0</div>
+                </div>
+                <div class="meta-item">
+                    <div class="meta-label">fixed</div>
+                    <div class="meta-value" id="final-fixed">0</div>
                 </div>
                 <div class="meta-item">
                     <div class="meta-label">time</div>

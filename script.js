@@ -424,6 +424,7 @@ const finalRawWpmElement = document.getElementById("final-raw-wpm");
 const finalAccuracyElement = document.getElementById("final-accuracy");
 const finalTierElement = document.getElementById("final-tier");
 const finalCharsElement = document.getElementById("final-chars");
+const finalFixedElement = document.getElementById("final-fixed");
 const finalTimeElement = document.getElementById("final-time");
 const finalModeElement = document.getElementById("final-mode");
 
@@ -442,6 +443,9 @@ let typedWords = [];
 let activeWordIndex = 0;
 let wordOffset = 0;
 let wpmHistory = [];
+let rawWpmHistory = [];
+let keystrokeHits = 0;
+let keystrokeTotal = 0;
 let lastStats = null;
 let previousWordLength = 0;
 let soundEnabled = false;
@@ -835,7 +839,7 @@ function fallbackCopy(text, onDone) {
 window.addEventListener("resize", () => {
   moveCaret({ instant: true });
   if (bodyElement.classList.contains("results-visible")) {
-    drawLineChart(wpmChartCanvas, wpmHistory);
+    drawLineChart(wpmChartCanvas, wpmHistory, { secondary: rawWpmHistory });
   }
   if (isHistoryOpen()) {
     const history = loadHistory();
@@ -864,7 +868,7 @@ darkModeToggle.addEventListener("click", () => {
   localStorage.setItem("theme", newTheme);
 
   if (bodyElement.classList.contains("results-visible")) {
-    drawLineChart(wpmChartCanvas, wpmHistory);
+    drawLineChart(wpmChartCanvas, wpmHistory, { secondary: rawWpmHistory });
   }
   if (isHistoryOpen()) {
     const history = loadHistory();
@@ -1082,12 +1086,18 @@ function computeStats(elapsedSeconds) {
   const wpm = minutes > 0 ? Math.round(correctWordChars / 5 / minutes) : 0;
   const rawWpm = minutes > 0 ? Math.round(totalChars / 5 / minutes) : 0;
   const accuracy =
-    totalChars > 0 ? Math.round((correctChars / totalChars) * 100) : 100;
+    keystrokeTotal > 0
+      ? Math.round((keystrokeHits / keystrokeTotal) * 100)
+      : totalChars > 0
+        ? Math.round((correctChars / totalChars) * 100)
+        : 100;
+  const fixed = Math.max(0, keystrokeTotal - keystrokeHits - incorrectChars);
 
   return {
     wpm,
     rawWpm,
     accuracy,
+    fixed,
     tier: getChonkTier(wpm),
     correctChars,
     incorrectChars,
@@ -1095,14 +1105,11 @@ function computeStats(elapsedSeconds) {
   };
 }
 
-function computeCurrentWpm(elapsedSeconds) {
-  return computeStats(elapsedSeconds).wpm;
-}
-
 function startTimer() {
   let timeLeft = testDuration;
   timeElapsed = 0;
   wpmHistory = [];
+  rawWpmHistory = [];
   timerDisplayElement.innerText = timeLeft;
   liveWpmElement.innerText = "0 wpm";
   testActive = true;
@@ -1114,9 +1121,10 @@ function startTimer() {
     timeElapsed++;
     timerDisplayElement.innerText = timeLeft;
 
-    const currentWpm = computeCurrentWpm(timeElapsed);
-    wpmHistory.push(currentWpm);
-    liveWpmElement.innerText = `${currentWpm} wpm`;
+    const currentStats = computeStats(timeElapsed);
+    wpmHistory.push(currentStats.wpm);
+    rawWpmHistory.push(currentStats.rawWpm);
+    liveWpmElement.innerText = `${currentStats.wpm} wpm`;
 
     if (timeLeft <= 0) {
       endTest();
@@ -1216,6 +1224,11 @@ function handleInput() {
     typedWords[activeWordIndex] = committedWord;
     updateWordDisplay(activeWordIndex, { committed: true });
 
+    keystrokeTotal++;
+    if (committedWord === targetWord) {
+      keystrokeHits++;
+    }
+
     playKeySound(committedWord === targetWord ? "space" : "error");
 
     activeWordIndex++;
@@ -1267,10 +1280,17 @@ function handleInput() {
   updateWordDisplay(activeWordIndex);
 
   if (rawValue.length > previousWordLength) {
-    const lastIdx = rawValue.length - 1;
-    const isCorrect =
-      lastIdx < targetWord.length && rawValue[lastIdx] === targetWord[lastIdx];
-    playKeySound(isCorrect ? "normal" : "error");
+    let lastCorrect = true;
+    for (let idx = previousWordLength; idx < rawValue.length; idx++) {
+      keystrokeTotal++;
+      const isCorrect =
+        idx < targetWord.length && rawValue[idx] === targetWord[idx];
+      if (isCorrect) {
+        keystrokeHits++;
+      }
+      lastCorrect = isCorrect;
+    }
+    playKeySound(lastCorrect ? "normal" : "error");
   }
   previousWordLength = rawValue.length;
 
@@ -1297,6 +1317,7 @@ function displayFinalStats(stats) {
   finalAccuracyElement.innerText = `${stats.accuracy}%`;
   finalTierElement.innerText = stats.tier;
   finalCharsElement.innerText = `${stats.correctChars}/${stats.incorrectChars}`;
+  finalFixedElement.innerText = String(stats.fixed);
   finalTimeElement.innerText = `${testDuration}s`;
   finalModeElement.innerText = getModeLabel(textMode);
   pbBadgeElement.hidden = !stats.isNewPB;
@@ -1325,8 +1346,10 @@ function drawLineChart(canvas, history, options = {}) {
   const gridColor = styles.getPropertyValue("--grid-color").trim() || "rgba(0,0,0,0.08)";
 
   const showXLabels = options.xLabels !== false;
+  const secondary = Array.isArray(options.secondary) ? options.secondary : [];
   const data = history.length > 0 ? history : [0];
-  const maxVal = Math.max(20, Math.ceil(Math.max(...data) / 20) * 20);
+  const combinedMax = Math.max(...data, ...(secondary.length > 0 ? secondary : [0]));
+  const maxVal = Math.max(20, Math.ceil(combinedMax / 20) * 20);
 
   const padLeft = 36;
   const padRight = 14;
@@ -1377,6 +1400,25 @@ function drawLineChart(canvas, history, options = {}) {
       ? padLeft + plotW / 2
       : padLeft + (i / (data.length - 1)) * plotW;
   const getY = (val) => padTop + plotH - (val / maxVal) * plotH;
+
+  // Optional secondary series (e.g. raw WPM dashed line)
+  if (secondary.length > 1) {
+    ctx.save();
+    ctx.beginPath();
+    secondary.forEach((val, i) => {
+      const x = getX(i);
+      const y = getY(val);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = mutedColor;
+    ctx.lineWidth = 1.75;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // Soft area fill under line
   if (data.length > 1) {
@@ -1431,7 +1473,9 @@ function endTest() {
   quoteInputElement.blur();
   caretElement.classList.add("blinking");
 
-  requestAnimationFrame(() => drawLineChart(wpmChartCanvas, wpmHistory));
+  requestAnimationFrame(() =>
+    drawLineChart(wpmChartCanvas, wpmHistory, { secondary: rawWpmHistory }),
+  );
 }
 
 function startNewTest() {
@@ -1442,6 +1486,9 @@ function startNewTest() {
   setFocusLostState(false);
   timeElapsed = 0;
   wpmHistory = [];
+  rawWpmHistory = [];
+  keystrokeHits = 0;
+  keystrokeTotal = 0;
   lastStats = null;
   previousWordLength = 0;
   dailyRng =
