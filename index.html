@@ -165,9 +165,14 @@
         </nav>
 
         <main class="container">
-            <div class="live-stats" aria-live="polite">
-                <div id="timer-display" class="live-stat live-timer">15</div>
-                <div id="live-wpm" class="live-stat live-wpm">0 wpm</div>
+            <div class="stage-status">
+                <div class="live-stats" aria-live="polite">
+                    <div id="timer-display" class="live-stat live-timer">15</div>
+                    <div id="live-wpm" class="live-stat live-wpm">0 wpm</div>
+                </div>
+                <div id="caps-warning" class="caps-warning" role="status" hidden>
+                    caps lock
+                </div>
             </div>
 
             <div id="quote-display-wrapper" class="quote-display-wrapper">
@@ -177,6 +182,14 @@
                     aria-hidden="true"
                 ></div>
                 <div id="caret" class="caret blinking"></div>
+                <button
+                    id="focus-warning"
+                    class="focus-warning"
+                    type="button"
+                    hidden
+                >
+                    Click to focus
+                </button>
             </div>
 
             <textarea

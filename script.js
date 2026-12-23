@@ -403,9 +403,12 @@ const historyAvgElement = document.getElementById("history-avg");
 const historyChartCanvas = document.getElementById("history-chart");
 const historyListElement = document.getElementById("history-list");
 const historyEmptyElement = document.getElementById("history-empty");
+const quoteDisplayWrapper = document.getElementById("quote-display-wrapper");
 const quoteDisplayElement = document.getElementById("quote-display");
 const quoteInputElement = document.getElementById("quote-input");
 const caretElement = document.getElementById("caret");
+const focusWarningElement = document.getElementById("focus-warning");
+const capsWarningElement = document.getElementById("caps-warning");
 const timerDisplayElement = document.getElementById("timer-display");
 const liveWpmElement = document.getElementById("live-wpm");
 const timeSettings = document.getElementById("time-settings");
@@ -428,6 +431,7 @@ let timer;
 let caretIdleTimer;
 let copyResetTimer;
 let clearConfirmTimer;
+let blurCueTimer;
 let clearConfirmPending = false;
 let testActive = false;
 let testDuration = 15;
@@ -505,6 +509,41 @@ function playKeySound(kind = "normal") {
 }
 
 quoteInputElement.addEventListener("input", handleInput);
+quoteInputElement.addEventListener("focus", () => {
+  clearTimeout(blurCueTimer);
+  setFocusLostState(false);
+});
+quoteInputElement.addEventListener("blur", () => {
+  clearTimeout(blurCueTimer);
+  blurCueTimer = setTimeout(() => {
+    if (
+      document.activeElement === quoteInputElement ||
+      bodyElement.classList.contains("results-visible") ||
+      isHistoryOpen()
+    ) {
+      setFocusLostState(false);
+      return;
+    }
+    setFocusLostState(true);
+  }, 120);
+});
+focusWarningElement.addEventListener("click", () => quoteInputElement.focus());
+
+function setFocusLostState(lost) {
+  quoteDisplayWrapper.classList.toggle("unfocused", lost);
+  focusWarningElement.hidden = !lost;
+}
+
+function updateCapsLockState(event) {
+  if (!event || typeof event.getModifierState !== "function") return;
+  const capsOn = event.getModifierState("CapsLock");
+  capsWarningElement.hidden = !capsOn;
+}
+
+document.addEventListener("keyup", updateCapsLockState);
+window.addEventListener("blur", () => {
+  capsWarningElement.hidden = true;
+});
 
 function getTodayKey() {
   const now = new Date();
@@ -605,6 +644,8 @@ function isHistoryOpen() {
 
 function openHistoryModal() {
   clearConfirmPending = false;
+  clearTimeout(blurCueTimer);
+  setFocusLostState(false);
   historyClearBtn.innerText = "clear";
   historyModal.hidden = false;
   renderHistoryModal();
@@ -679,6 +720,8 @@ function renderHistoryModal() {
 }
 
 document.addEventListener("keydown", (event) => {
+  updateCapsLockState(event);
+
   if (isHistoryOpen()) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -1139,6 +1182,16 @@ function handleWordErase() {
   resetCaretIdleBlink();
 }
 
+function canFitExtraChars(wordEl, extraCount) {
+  if (!wordEl || wordEl.children.length === 0 || extraCount <= 0) return true;
+  const containerRect = quoteDisplayElement.getBoundingClientRect();
+  const wordRect = wordEl.getBoundingClientRect();
+  const lastRect = wordEl.children[wordEl.children.length - 1].getBoundingClientRect();
+  const charWidth = lastRect.width || 19;
+  // Leave a small safety margin so flex-wrap doesn't push the active word down a line
+  return wordRect.right + charWidth * extraCount + 2 < containerRect.right;
+}
+
 function handleInput() {
   let rawValue = quoteInputElement.value.replace(/[\r\n]/g, "");
 
@@ -1194,6 +1247,17 @@ function handleInput() {
   const maxLength = targetWord.length + MAX_EXTRA_CHARS;
   if (rawValue.length > maxLength) {
     rawValue = rawValue.slice(0, maxLength);
+  }
+  if (
+    rawValue.length > previousWordLength &&
+    rawValue.length > targetWord.length
+  ) {
+    const wordEl = getWordElement(activeWordIndex);
+    const addedExtras =
+      rawValue.length - Math.max(previousWordLength, targetWord.length);
+    if (!canFitExtraChars(wordEl, addedExtras)) {
+      rawValue = rawValue.slice(0, Math.max(previousWordLength, targetWord.length));
+    }
   }
   if (rawValue !== quoteInputElement.value) {
     quoteInputElement.value = rawValue;
@@ -1353,7 +1417,9 @@ function drawLineChart(canvas, history, options = {}) {
 function endTest() {
   clearInterval(timer);
   clearTimeout(caretIdleTimer);
+  clearTimeout(blurCueTimer);
   testActive = false;
+  setFocusLostState(false);
   quoteInputElement.disabled = true;
   bodyElement.classList.remove("test-active");
   bodyElement.classList.add("results-visible");
@@ -1371,7 +1437,9 @@ function endTest() {
 function startNewTest() {
   clearInterval(timer);
   clearTimeout(caretIdleTimer);
+  clearTimeout(blurCueTimer);
   testActive = false;
+  setFocusLostState(false);
   timeElapsed = 0;
   wpmHistory = [];
   lastStats = null;
