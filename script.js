@@ -108,28 +108,21 @@ const WORDS = [
   "around",
   "away",
   "back",
-  "because",
   "before",
   "below",
   "between",
   "both",
   "call",
   "change",
-  "come",
-  "day",
   "different",
   "down",
   "each",
   "end",
-  "even",
   "every",
   "few",
-  "find",
   "follow",
   "food",
   "form",
-  "get",
-  "go",
   "good",
   "great",
   "group",
@@ -154,16 +147,11 @@ const WORDS = [
   "little",
   "live",
   "long",
-  "look",
   "made",
-  "make",
-  "man",
-  "many",
   "mean",
   "men",
   "might",
   "mile",
-  "more",
   "most",
   "mother",
   "move",
@@ -222,7 +210,6 @@ const WORDS = [
   "study",
   "sun",
   "talk",
-  "tell",
   "thought",
   "three",
   "through",
@@ -234,7 +221,6 @@ const WORDS = [
   "turn",
   "us",
   "walk",
-  "want",
   "watch",
   "water",
   "white",
@@ -245,7 +231,6 @@ const WORDS = [
   "work",
   "world",
   "write",
-  "year",
 ];
 
 const CHONK_WORDS = [
@@ -458,6 +443,8 @@ let previousWordLength = 0;
 let soundEnabled = false;
 let audioCtx = null;
 let dailyRng = null;
+let normalNeedsCap = true;
+let normalWordsUntilPeriod = 0;
 
 const MAX_EXTRA_CHARS = 10;
 
@@ -867,6 +854,10 @@ textModeSettings.addEventListener("click", (e) => {
   }
 });
 
+function nextSentenceLength() {
+  return Math.floor(Math.random() * 5) + 6;
+}
+
 function generateWords(count) {
   const pool =
     textMode === "chonks"
@@ -877,7 +868,10 @@ function generateWords(count) {
   const rng = textMode === "daily" && dailyRng ? dailyRng : Math.random;
 
   const words = [];
-  let lastWord = "";
+  let lastWord =
+    wordsList.length > 0
+      ? wordsList[wordsList.length - 1].replace(/\.$/, "").toLowerCase()
+      : "";
   for (let i = 0; i < count; i++) {
     let word;
     do {
@@ -888,25 +882,20 @@ function generateWords(count) {
   }
 
   if (textMode === "normal") {
-    words[0] = words[0].charAt(0).toUpperCase() + words[0].slice(1);
-    let sentenceLength = 0;
-    const minSentence = 6;
-    const maxSentence = 10;
-    let nextSentence =
-      Math.floor(Math.random() * (maxSentence - minSentence + 1)) + minSentence;
+    if (normalWordsUntilPeriod <= 0) {
+      normalWordsUntilPeriod = nextSentenceLength();
+    }
 
-    for (let i = 0; i < words.length - 1; i++) {
-      sentenceLength++;
-      if (sentenceLength >= nextSentence) {
+    for (let i = 0; i < words.length; i++) {
+      if (normalNeedsCap) {
+        words[i] = words[i].charAt(0).toUpperCase() + words[i].slice(1);
+        normalNeedsCap = false;
+      }
+      normalWordsUntilPeriod--;
+      if (normalWordsUntilPeriod <= 0) {
         words[i] += ".";
-        if (words[i + 1]) {
-          words[i + 1] =
-            words[i + 1].charAt(0).toUpperCase() + words[i + 1].slice(1);
-        }
-        sentenceLength = 0;
-        nextSentence =
-          Math.floor(Math.random() * (maxSentence - minSentence + 1)) +
-          minSentence;
+        normalNeedsCap = true;
+        normalWordsUntilPeriod = nextSentenceLength();
       }
     }
   }
@@ -1396,6 +1385,9 @@ function startNewTest() {
 
   timerDisplayElement.innerText = testDuration;
   liveWpmElement.innerText = "0 wpm";
+  normalNeedsCap = true;
+  normalWordsUntilPeriod = nextSentenceLength();
+  wordsList = [];
 
   renderNewText();
   caretElement.classList.add("blinking");
