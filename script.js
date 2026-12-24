@@ -388,7 +388,8 @@ const CHONK_WORDS = [
 
 const HISTORY_KEY = "chonkeytypeHistory";
 const PBS_KEY = "chonkeytypePBs";
-const MAX_HISTORY = 30;
+const TOTAL_RUNS_KEY = "chonkeytypeTotalRuns";
+const MAX_HISTORY = 500;
 
 const bodyElement = document.body;
 const darkModeToggle = document.getElementById("dark-mode-toggle");
@@ -397,7 +398,9 @@ const historyToggle = document.getElementById("history-toggle");
 const historyModal = document.getElementById("history-modal");
 const historyCloseBtn = document.getElementById("history-close-btn");
 const historyClearBtn = document.getElementById("history-clear-btn");
+const historyTotalElement = document.getElementById("history-total");
 const historyCountElement = document.getElementById("history-count");
+const historyCapElement = document.getElementById("history-cap");
 const historyBestElement = document.getElementById("history-best");
 const historyAvgElement = document.getElementById("history-avg");
 const historyChartCanvas = document.getElementById("history-chart");
@@ -405,6 +408,7 @@ const historyListElement = document.getElementById("history-list");
 const historyEmptyElement = document.getElementById("history-empty");
 const historyFilterDuration = document.getElementById("history-filter-duration");
 const historyFilterMode = document.getElementById("history-filter-mode");
+const historyFilterRange = document.getElementById("history-filter-range");
 const quoteDisplayWrapper = document.getElementById("quote-display-wrapper");
 const quoteDisplayElement = document.getElementById("quote-display");
 const quoteInputElement = document.getElementById("quote-input");
@@ -607,6 +611,20 @@ function saveHistory(entries) {
   localStorage.setItem(HISTORY_KEY, JSON.stringify(entries.slice(-MAX_HISTORY)));
 }
 
+function loadTotalRuns() {
+  const raw = localStorage.getItem(TOTAL_RUNS_KEY);
+  const parsed = raw !== null ? parseInt(raw, 10) : NaN;
+  const savedCount = loadHistory().length;
+  if (!Number.isNaN(parsed) && parsed >= 0) {
+    return Math.max(parsed, savedCount);
+  }
+  return savedCount;
+}
+
+function saveTotalRuns(total) {
+  localStorage.setItem(TOTAL_RUNS_KEY, String(total));
+}
+
 function loadPBs() {
   try {
     const raw = localStorage.getItem(PBS_KEY);
@@ -628,8 +646,10 @@ function recordRun(stats) {
     duration: testDuration,
     mode: textMode,
   };
+  const nextTotalRuns = loadTotalRuns() + 1;
   history.push(entry);
   saveHistory(history);
+  saveTotalRuns(nextTotalRuns);
 
   const pbKey = `${testDuration}-${textMode}`;
   const pbs = loadPBs();
@@ -671,19 +691,34 @@ function getFilteredHistory() {
   const history = loadHistory();
   const durVal = historyFilterDuration.value;
   const modeVal = historyFilterMode.value;
-  return history.filter((run) => {
+  const rangeVal = historyFilterRange.value;
+
+  const filtered = history.filter((run) => {
     const durMatch = durVal === "all" || String(run.duration) === durVal;
     const modeMatch = modeVal === "all" || run.mode === modeVal;
     return durMatch && modeMatch;
   });
+
+  if (rangeVal === "all") return filtered;
+  const limit = parseInt(rangeVal, 10);
+  return Number.isNaN(limit) ? filtered : filtered.slice(-limit);
 }
 
 function renderHistoryModal() {
   const allHistory = loadHistory();
+  const totalRuns = loadTotalRuns();
   const history = getFilteredHistory();
   const count = history.length;
 
+  historyTotalElement.innerText = String(totalRuns);
   historyCountElement.innerText = String(count);
+  historyCapElement.innerText =
+    count < allHistory.length
+      ? `of ${allHistory.length} saved`
+      : totalRuns > allHistory.length
+        ? `/ ${MAX_HISTORY} max`
+        : "";
+
   if (count === 0) {
     historyBestElement.innerText = "0";
     historyAvgElement.innerText = "0";
@@ -793,6 +828,7 @@ historyToggle.addEventListener("click", () => openHistoryModal());
 historyCloseBtn.addEventListener("click", () => closeHistoryModal());
 historyFilterDuration.addEventListener("change", () => renderHistoryModal());
 historyFilterMode.addEventListener("change", () => renderHistoryModal());
+historyFilterRange.addEventListener("change", () => renderHistoryModal());
 historyModal.addEventListener("click", (e) => {
   if (e.target === historyModal) {
     closeHistoryModal();
@@ -811,6 +847,7 @@ historyClearBtn.addEventListener("click", () => {
   }
   localStorage.removeItem(HISTORY_KEY);
   localStorage.removeItem(PBS_KEY);
+  localStorage.removeItem(TOTAL_RUNS_KEY);
   clearConfirmPending = false;
   clearTimeout(clearConfirmTimer);
   historyClearBtn.innerText = "clear";
@@ -1465,15 +1502,17 @@ function drawLineChart(canvas, history, options = {}) {
     ctx.stroke();
   }
 
-  // Data points
-  ctx.fillStyle = accentColor;
-  data.forEach((val, i) => {
-    const x = getX(i);
-    const y = getY(val);
-    ctx.beginPath();
-    ctx.arc(x, y, 2.75, 0, Math.PI * 2);
-    ctx.fill();
-  });
+  // Data points (skip dots on dense series so long trends stay clean)
+  if (data.length <= 60) {
+    ctx.fillStyle = accentColor;
+    data.forEach((val, i) => {
+      const x = getX(i);
+      const y = getY(val);
+      ctx.beginPath();
+      ctx.arc(x, y, 2.75, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
 }
 
 function endTest() {

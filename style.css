@@ -781,15 +781,23 @@ body {
     border: 1px solid var(--border-color);
     border-radius: 8px;
     background-color: var(--surface-color);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237e7266' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.55rem center;
+    background-size: 0.75rem;
     color: var(--font-color);
     font-family: var(--font-mono);
     font-size: 0.8rem;
     font-weight: 500;
-    padding: 0.35rem 0.7rem;
+    padding: 0.35rem 1.8rem 0.35rem 0.7rem;
     cursor: pointer;
     transition:
         border-color var(--transition),
         background-color var(--transition);
+}
+
+[data-theme="dark"] .history-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239b8f84' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
 }
 
 .history-select:hover {
@@ -798,7 +806,7 @@ body {
 
 .history-summary {
     display: flex;
-    gap: 2rem;
+    gap: 1.5rem 2rem;
     flex-wrap: wrap;
 }
 
@@ -808,11 +816,28 @@ body {
     gap: 0.2rem;
 }
 
+.history-stat-value-row {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+}
+
 .history-stat-value {
     font-size: 1.65rem;
     font-weight: 700;
     color: var(--font-color);
     line-height: 1.1;
+}
+
+.history-stat-cap {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--muted-color);
+    white-space: nowrap;
+}
+
+.history-stat-cap:empty {
+    display: none;
 }
 
 .history-stat-value.accent {
@@ -833,7 +858,26 @@ body {
 .history-list-wrap {
     overflow-y: auto;
     max-height: 220px;
-    padding-right: 0.25rem;
+    padding-right: 0.35rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+.history-list-wrap::-webkit-scrollbar {
+    width: 6px;
+}
+
+.history-list-wrap::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.history-list-wrap::-webkit-scrollbar-thumb {
+    background-color: var(--border-color);
+    border-radius: 999px;
+}
+
+.history-list-wrap::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-color);
 }
 
 .history-list {
